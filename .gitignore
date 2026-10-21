@@ -1,0 +1,19 @@
+# Build outputs
+build/
+.gradle/
+*.apk
+*.aab
+local.properties
+.idea/
+*.iml
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Secrets / local config
+*.env
+*.keystore
+!debug-shared.keystore
+secrets/
