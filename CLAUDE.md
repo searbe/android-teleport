@@ -37,3 +37,7 @@ decision changes.
 - Work in small, interruptible chunks: each chunk ends in a working state and a git commit, so work can
   stop at any point and resume from `PROGRESS.md` → "Next".
 - Don't commit build outputs or secrets (see `.gitignore`).
+
+## Build
+- `. tools/env.sh` first (JDK 21, Android SDK, adb on PATH).
+- Android app: `cd app && ./gradlew assembleDebug` (or `installDebug` with the phone connected).
