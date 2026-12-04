@@ -110,8 +110,7 @@ as they stood. Change any of them here first.
 - **The work mode control** is a quick-settings tile (the pull-down tray) and the same switch in the
   app. No home widget yet.
 - **The poll interval** is 60 seconds.
-- **The server starts itself.** `teleport foo.apk` starts it if it isn't running, so there is nothing
-  to install on the dev machine.
+- **The server starts itself:** `teleport foo.apk` starts it if it isn't running.
 - **Anything in my tailnet may talk to the server** until the phone is paired; after that only a
   phone with the pairing code ([0007](../decisions/0007-pairing-code.md)).
 - **Work mode stays on until I switch it off.**
