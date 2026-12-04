@@ -4,6 +4,21 @@ kind: inbox
 
 # Inbox
 
+## A new shape for the project (4 Dec 2026)
+
+"I think this project is going to be about:"
+
+- **Tailscale.** "mobile device on local network thanks to tailscale".
+  ⚠ conflicts with: the relay on a public VPS ([0003](../decisions/0003-vps-relay.md)).
+- **Check in with a local server.** "mobile device checks in with teleport server on local network".
+  ⚠ conflicts with: the phone holding a WebSocket open ([0002](../decisions/0002-own-websocket-not-fcm.md)).
+- **Pull and install.** "mobile device pulls and installs builds when they are available".
+  ⚠ conflicts with: install only on my tap ([installing](../specs/installing.md)), if "installs"
+  means without a tap.
+- **Work mode.** "when mobile device is in work mode it pings every 60 maybe 120 secs".
+
+## Later, from the first design
+
 From the 21 Oct 2026 design: what was left for after v1.
 
 - **LAN fast path.** Prefer local Wi-Fi when the dev machine and phone are on the same LAN.
@@ -24,3 +39,8 @@ From the 21 Oct 2026 design: what was left for after v1.
 - **A Claude Code Stop hook** that pushes after a successful build.
 
 ## Open questions
+
+- Where does the Teleport server run: the dev machine, or somewhere else on the tailnet?
+- Does "installs" mean without a tap?
+- What is work mode, and what does the phone do outside it?
+- Do delta transfers and the cellular budget still matter over Tailscale?
