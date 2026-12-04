@@ -54,14 +54,14 @@ object Engine {
         val p = Prefs(c)
         val base = p.baseUrl
         if (base == null) {
-            p.note = "Enter the dev machine's Tailscale name to start."
+            p.note = "Enter the dev machine's Tailscale name or IP address to start."
             return
         }
         val builds = try {
             Http.json("$base/latest").getJSONArray("builds")
         } catch (e: Exception) {
             p.reachable = false
-            p.note = "Can't reach ${p.server} (${e.message}). Check Tailscale is on here and the dev machine is awake."
+            p.note = "Can't reach ${p.server} (${e.message}). Check this phone is on the same network or Tailscale, and the dev machine is awake."
             return
         }
         p.reachable = true

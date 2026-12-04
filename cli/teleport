@@ -286,6 +286,10 @@ def serve():
     BUILDS.mkdir(parents=True, exist_ok=True)
     hosts = ["127.0.0.1"] + tailscale_addresses()
     hosts += [h for h in os.environ.get("TELEPORT_HOST", "").split(",") if h]
+    try:    # extra addresses to listen on, one per line, e.g. this machine's address on the home network
+        hosts += [h.strip() for h in (HOME / "hosts").read_text().split() if h.strip()]
+    except OSError:
+        pass
     servers = []
     for host in dict.fromkeys(hosts):
         try:

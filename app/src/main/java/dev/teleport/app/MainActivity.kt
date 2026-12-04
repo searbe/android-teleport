@@ -46,7 +46,7 @@ class MainActivity : Activity() {
 
         heading("Dev machine")
         server = EditText(this).apply {
-            hint = "Its Tailscale name, e.g. steamdeck"
+            hint = "Its Tailscale name or IP address"
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
             imeOptions = EditorInfo.IME_ACTION_DONE
             setSingleLine()

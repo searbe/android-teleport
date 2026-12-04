@@ -41,7 +41,8 @@ States are `downloading`, `held_for_budget`, `downloaded`, `installed` and `fail
 - **The server starts itself.** `teleport <apk>` starts a detached `teleport serve` when
   `/health` doesn't answer. Nothing restarts it after a reboot until the next push.
 - **It listens on `127.0.0.1` and the Tailscale address,** if `tailscale ip -4` gives one when it
-  starts. `TELEPORT_HOST` adds addresses. Tailscale in user space delivers to `127.0.0.1`.
+  starts. `TELEPORT_HOST`, or a `hosts` file in the store with one address per line, adds more: the
+  home network's address is there so the phone can connect by local IP. Tailscale in user space delivers to `127.0.0.1`.
 - **No authentication** ([0005](../decisions/0005-tailscale-and-polling.md)).
 - **`installed` and `failed` carry no byte count,** so the server keeps the count from the status
   before.
