@@ -28,7 +28,7 @@ the store; `teleport serve` serves the store to the phone. They share nothing bu
 
 | Request | Answer |
 | --- | --- |
-| `GET /latest` | The newest build of each package, without chunks. Also records that the phone asked |
+| `GET /latest` | The newest build of each package, without chunks. Also records that the phone asked, and what it said about itself (`?notifications=0&work_mode=1`), so the CLI can warn |
 | `GET /builds/<id>/manifest` | `build.json` |
 | `GET /builds/<id>/apk` | The APK. Honours one `Range: bytes=a-b` |
 | `POST /builds/<id>/status` | Takes `{state, bytes, total, error}` |

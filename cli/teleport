@@ -165,13 +165,19 @@ def prune(package):
 
 
 def phone_line():
-    seen = (read_json(HOME / "phone.json") or {}).get("last_seen")
+    phone = read_json(HOME / "phone.json") or {}
+    seen = phone.get("last_seen")
     if not seen:
         return "phone has never checked in: the build waits until it asks"
     since = time.time() - seen
+    line = f"phone last checked in {ago(since)} ago"
     if since > LISTENING:
-        return f"phone last checked in {ago(since)} ago: the build waits until it next asks"
-    return f"phone last checked in {ago(since)} ago"
+        line += ": the build waits until it next asks"
+    elif phone.get("work_mode") == "0":
+        line += ", with work mode off: it only asks when the app is opened"
+    if phone.get("notifications") == "0":
+        line += "\nwarning: notifications are off for Teleport on the phone, so it can't announce builds. Open the app and allow them."
+    return line
 
 
 def status_line(status, size):
@@ -215,7 +221,10 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/health":
             return self.send_json({"ok": True, "pid": os.getpid(), "home": str(HOME)})
         if path == "/latest":
-            write_json(HOME / "phone.json", {"last_seen": time.time(), "address": self.client_address[0]})
+            said = dict(pair.split("=", 1) for pair in self.path.partition("?")[2].split("&") if "=" in pair)
+            write_json(HOME / "phone.json", {"last_seen": time.time(), "address": self.client_address[0],
+                                             "notifications": said.get("notifications"),
+                                             "work_mode": said.get("work_mode")})
             return self.send_json({"builds": latest_builds()})
         m = re.match(r"^/builds/([^/]+)/(manifest|apk)$", path)
         d = m and self.build_dir(m.group(1))

@@ -18,7 +18,7 @@ object Notify {
     const val WORK_ID = 1
     private const val PROGRESS_ID = 2
     private const val BUDGET_ID = 3
-    private fun buildId(pkg: String) = 100 + (pkg.hashCode() and 0xffff)
+    fun buildId(pkg: String) = 100 + (pkg.hashCode() and 0xffff)
     private fun resultId(pkg: String) = 100_000 + (pkg.hashCode() and 0xffff)
 
     private fun manager(c: Context): NotificationManager {
@@ -84,10 +84,12 @@ object Notify {
         val id = build.getString("id")
         val label = build.optString("label").ifEmpty { pkg }
         val message = build.optString("message")
+        val version = build.optInt("version_code")
+        val what = if (version > 0) "$label, version $version" else label
         val n = builder(c, BUILDS)
             .setContentTitle(if (message.isEmpty()) "New build ready" else "New build ready: $message")
-            .setContentText("$label, version ${build.optInt("version_code")}")
-            .setStyle(Notification.BigTextStyle().bigText("$label, version ${build.optInt("version_code")}"))
+            .setContentText(what)
+            .setStyle(Notification.BigTextStyle().bigText(what))
             .setContentIntent(openApp(c))
             .addAction(Notification.Action.Builder(null, "Install", install(c, id, pkg, label, false)).build())
             .addAction(Notification.Action.Builder(null, "Later", action(c, ActionReceiver.LATER, pkg)).build())

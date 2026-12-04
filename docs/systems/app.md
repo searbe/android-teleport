@@ -38,6 +38,9 @@ Platform APIs only: no AndroidX, no HTTP library. `minSdk 34`.
   `setRequireUserAction`. On the emulator (Android 17, API 37) the first install showed the dialog
   and the update did not.
 - **Android draws apps edge to edge,** so the screen's root sets `fitsSystemWindows`.
+- **Notifications are off on a fresh install.** The app asks for them the first time it opens, tells
+  the server on every check (`/latest?notifications=0`), and announces any build downloaded while
+  they were off once they're allowed. On the Pixel the first two builds downloaded and nothing showed.
 - **Progress is counted as bytes arrive,** not per chunk: over Tailscale on mobile data the first
   real download ran at about 300 kbit/s, and one chunk can be 4 MB.
 - **Metered is judged from the real networks, not the active one.** Tailscale is a VPN and a VPN can

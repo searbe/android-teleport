@@ -25,6 +25,10 @@ class Prefs(context: Context) {
         get() = p.getBoolean("work_mode", false)
         set(v) = p.edit().putBoolean("work_mode", v).apply()
 
+    var askedNotifications: Boolean
+        get() = p.getBoolean("asked_notifications", false)
+        set(v) = p.edit().putBoolean("asked_notifications", v).apply()
+
     /** One line for the app's screen: what the last check found. */
     var note: String
         get() = p.getString("note", "") ?: ""
@@ -84,6 +88,7 @@ class Prefs(context: Context) {
             put("package", build.getString("package"))
             put("label", build.optString("label"))
             put("message", build.optString("message"))
+            put("version_code", build.optInt("version_code"))
             put("state", state)
             put("time", System.currentTimeMillis())
         }

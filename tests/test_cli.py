@@ -177,6 +177,14 @@ def main():
         code, out = agent.teleport(str(v2), "--wait", "--timeout", "20", *other)
         assert code == 1 and "failed: no space left" in out, out
 
+        # The phone says when it can't show notifications, and the agent is told.
+        agent.get("/latest?notifications=0&work_mode=1")
+        code, out = agent.teleport("status")
+        assert "notifications are off" in out, out
+        agent.get("/latest?notifications=1&work_mode=0")
+        code, out = agent.teleport("status")
+        assert "notifications are off" not in out and "work mode off" in out, out
+
         # A lower versionCode gets a warning.
         code, out = agent.teleport(str(v1), "--package", "com.example", "--version-code", "1")
         assert code == 0 and "lower than the last build" in out, out

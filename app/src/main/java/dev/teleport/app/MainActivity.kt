@@ -114,6 +114,12 @@ class MainActivity : Activity() {
         super.onResume()
         Engine.onChange = { runOnUiThread { refresh() } }
         refresh()
+        // Without this nothing Teleport does is visible, so ask outright the first time.
+        if (!notificationsOn() && !prefs.askedNotifications) {
+            prefs.askedNotifications = true
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+        }
+        if (notificationsOn()) showMissed()
         Engine.check(this)   // opening the app asks once
     }
 
@@ -155,7 +161,8 @@ class MainActivity : Activity() {
             if (!ok && fix != null) setOnClickListener { fix() }
         })
         val mine = Uri.parse("package:$packageName")
-        item(getSystemService(NotificationManager::class.java).areNotificationsEnabled(), "Notifications allowed") {
+        item(notificationsOn(), "Notifications allowed") {
+            fixingNotifications = true
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         }
         item(packageManager.canRequestPackageInstalls(), "Install unknown apps allowed for Teleport") {
@@ -187,12 +194,30 @@ class MainActivity : Activity() {
         if (builds.childCount == 0) builds.addView(TextView(this).apply { text = "None yet." })
     }
 
+    private fun notificationsOn() = getSystemService(NotificationManager::class.java).areNotificationsEnabled()
+
+    /** A build downloaded while notifications were off was never announced: announce the newest per app. */
+    private fun showMissed() {
+        val shown = getSystemService(NotificationManager::class.java).activeNotifications.map { it.id }.toSet()
+        val seen = HashSet<String>()
+        for (b in prefs.recent()) {
+            val pkg = b.getString("package")
+            if (!seen.add(pkg)) continue
+            if (b.getString("state") != "downloaded" || !Store(this).apk(pkg, b.getString("id")).exists()) continue
+            if (Notify.buildId(pkg) !in shown) Notify.ready(this, b)
+        }
+    }
+
+    private var fixingNotifications = false
+
     override fun onRequestPermissionsResult(code: Int, permissions: Array<String>, results: IntArray) {
-        // Refused twice, Android stops asking: send me to the settings page instead.
-        if (!getSystemService(NotificationManager::class.java).areNotificationsEnabled()) {
+        // Refused twice, Android stops asking: when I tapped the checklist, send me to the settings page.
+        if (!notificationsOn() && fixingNotifications) {
             startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                 .putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
         }
+        fixingNotifications = false
+        if (notificationsOn()) showMissed()
         refresh()
     }
 }

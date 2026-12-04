@@ -58,7 +58,9 @@ object Engine {
             return
         }
         val builds = try {
-            Http.json("$base/latest").getJSONArray("builds")
+            val canNotify = c.getSystemService(android.app.NotificationManager::class.java).areNotificationsEnabled()
+            Http.json("$base/latest?notifications=${if (canNotify) 1 else 0}&work_mode=${if (p.workMode) 1 else 0}")
+                .getJSONArray("builds")
         } catch (e: Exception) {
             p.reachable = false
             p.note = "Can't reach ${p.server} (${e.message}). Check this phone is on the same network or Tailscale, and the dev machine is awake."
