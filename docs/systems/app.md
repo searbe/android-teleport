@@ -15,9 +15,16 @@ Platform APIs only: no AndroidX, no HTTP library. `minSdk 34`.
 | `Store.kt` | The APKs and manifests kept on the phone, and the index of chunks in them |
 | `InstallActivity.kt` | The Install tap: the PackageInstaller session, uninstall-then-install |
 | `Notify.kt` | Every notification and its channel |
+| `Look.kt` | Every colour, radius and text size, and the pieces the screen is built from (card, button, field, chip) |
 | `Prefs.kt` | Settings, the budget counters, which builds are handled, recent builds |
 
 ## Rules
+
+- **The look is Kiln's** (`~/Projects/kiln/assets/kiln-design-kit.png`, `crates/kiln/src/ui/theme.rs`):
+  its greys by the same names, its blue as the one accent, cards with a 1 px line and 10 px corners,
+  labelled buttons, drawn carets, light and dark following the system. `Look.kt` is the only place
+  a colour, radius or text size is written. The primary button is ink, and there is one per card at
+  most.
 
 - **One check at a time.** Polls, "check now", the app opening and a network change all call
   `Engine.check`, which runs on one thread and drops a request while one is queued.

@@ -18,7 +18,7 @@
         android:label="Teleport"
         android:icon="@mipmap/ic_launcher"
         android:usesCleartextTraffic="true"
-        android:theme="@android:style/Theme.DeviceDefault.DayNight">
+        android:theme="@style/Teleport">
 
         <activity
             android:name=".MainActivity"

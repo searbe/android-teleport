@@ -4,16 +4,18 @@ import android.Manifest
 import android.app.Activity
 import android.app.NotificationManager
 import android.content.Intent
-import android.graphics.Typeface
+import android.content.res.ColorStateList
 import android.net.Uri
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
 import android.text.InputType
+import android.view.Gravity
 import android.view.View
+import android.view.WindowInsetsController
 import android.view.inputmethod.EditorInfo
-import android.widget.Button
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.ScrollView
@@ -26,17 +28,19 @@ import java.text.DateFormat
 import java.util.Date
 
 /**
- * The one screen: the server's name, work mode, the download in progress, builds by app, the setup
- * checklist and the budget. The builds list is in docs/specs/builds-screen.md.
+ * The one screen: the dev machine and work mode, the download in progress, builds by app, the setup
+ * checklist and the budget. The builds list is in docs/specs/builds-screen.md; the look is [Look].
  */
 class MainActivity : Activity() {
     private lateinit var prefs: Prefs
+    private lateinit var look: Look
     private lateinit var server: EditText
     private lateinit var workMode: Switch
     private lateinit var note: TextView
     private lateinit var checklist: LinearLayout
     private lateinit var allowance: EditText
     private lateinit var used: TextView
+    private lateinit var usedBar: ProgressBar
     private lateinit var builds: LinearLayout
 
     // The download in progress, or the paused one.
@@ -44,7 +48,7 @@ class MainActivity : Activity() {
     private lateinit var downloadTitle: TextView
     private lateinit var downloadBar: ProgressBar
     private lateinit var downloadDetail: TextView
-    private lateinit var downloadButton: Button
+    private lateinit var downloadButton: TextView
 
     /** Apps whose builds are showing. */
     private val open = HashSet<String>()
@@ -58,80 +62,118 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this)
+        look = Look(this)
         Own.settle(this)
+        if (!look.dark) {   // dark icons on the light backdrop
+            val lightBars = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
+                WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            window.insetsController?.setSystemBarsAppearance(lightBars, lightBars)
+        }
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(48, 48, 48, 48)
+            setPadding(look.dp(12), look.dp(16), look.dp(12), look.dp(24))
         }
-        fun heading(text: String) = column.addView(TextView(this).apply {
-            this.text = text
-            textSize = 18f
-            setPadding(0, 48, 0, 12)
+
+        // The app mark and name.
+        column.addView(look.row().apply {
+            setPadding(look.dp(4), 0, 0, look.dp(12))
+            addView(ImageView(context).apply {
+                setImageResource(R.drawable.ic_teleport)
+                imageTintList = ColorStateList.valueOf(look.accent)
+                layoutParams = LinearLayout.LayoutParams(look.dp(26), look.dp(26)).apply { marginEnd = look.dp(8) }
+            })
+            addView(look.text("Teleport", 22f, bold = true))
         })
 
-        heading("Dev machine")
-        server = EditText(this).apply {
-            hint = "Its Tailscale name or IP address"
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
-            imeOptions = EditorInfo.IME_ACTION_DONE
-            setSingleLine()
-            setText(prefs.server)
-            setOnEditorActionListener { _, _, _ -> saveAndCheck(); false }
-        }
-        column.addView(server)
-        workMode = Switch(this).apply {
-            text = "Work mode: check every minute"
-            setPadding(0, 24, 0, 24)
-            setOnClickListener { setWorkMode(isChecked) }
-        }
-        column.addView(workMode)
-        column.addView(Button(this).apply {
-            text = "Check now"
-            setOnClickListener { saveAndCheck() }
+        // Dev machine and work mode.
+        column.addView(look.heading("Dev machine"))
+        column.addView(look.card().apply {
+            server = look.field("Its Tailscale name or IP address").apply {
+                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+                imeOptions = EditorInfo.IME_ACTION_DONE
+                setText(prefs.server)
+                setOnEditorActionListener { _, _, _ -> saveAndCheck(); false }
+            }
+            addView(server)
+            addView(look.row().apply {
+                setPadding(0, look.dp(14), 0, look.dp(14))
+                addView(LinearLayout(context).apply {
+                    orientation = LinearLayout.VERTICAL
+                    layoutParams = Look.fill()
+                    addView(look.text("Work mode"))
+                    addView(look.quiet("Checks for builds every minute"))
+                })
+                workMode = Switch(context).apply {
+                    val on = intArrayOf(android.R.attr.state_checked)
+                    val states = arrayOf(on, intArrayOf())
+                    thumbTintList = ColorStateList(states, intArrayOf(look.accent, look.weak))
+                    trackTintList = ColorStateList(states, intArrayOf(look.accent and 0x66FFFFFF, look.track))
+                    setOnClickListener { setWorkMode(isChecked) }
+                }
+                addView(workMode)
+            })
+            addView(look.button("Check now") { saveAndCheck() })
+            note = look.quiet("").apply { setPadding(0, look.dp(10), 0, 0) }
+            addView(note)
         })
-        note = TextView(this).apply { setPadding(0, 16, 0, 0) }
-        column.addView(note)
 
-        download = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(0, 48, 0, 0)
-            visibility = View.GONE
-        }
-        downloadTitle = TextView(this).apply { textSize = 16f; setTypeface(typeface, Typeface.BOLD) }
-        downloadBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply { max = 1000 }
-        downloadDetail = TextView(this)
-        downloadButton = Button(this)
-        listOf(downloadTitle, downloadBar, downloadDetail, downloadButton).forEach { download.addView(it) }
-        column.addView(download)
+        // The download in progress.
+        download = look.card().apply { visibility = View.GONE }
+        downloadTitle = look.text("", bold = true)
+        downloadBar = bar().apply { max = 1000 }
+        downloadDetail = look.quiet("")
+        downloadButton = look.button("Pause", primary = true) {}
+        download.addView(downloadTitle)
+        download.addView(downloadBar)
+        download.addView(downloadDetail)
+        download.addView(downloadButton, LinearLayout.LayoutParams(Look.MATCH, Look.WRAP).apply { topMargin = look.dp(12) })
+        column.addView(download, 1)   // first, above the dev machine: it is what is happening now
 
-        heading("Builds")
+        column.addView(look.heading("Builds"))
         builds = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         column.addView(builds)
 
-        heading("Setup")
-        checklist = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        column.addView(look.heading("Setup"))
+        checklist = look.card()
         column.addView(checklist)
 
-        heading("Mobile-data budget")
-        allowance = EditText(this).apply {
-            hint = "MB a day"
-            inputType = InputType.TYPE_CLASS_NUMBER
-            imeOptions = EditorInfo.IME_ACTION_DONE
-            setSingleLine()
-            setText(prefs.allowanceMb.toString())
-            setOnEditorActionListener { _, _, _ -> saveAllowance(); false }
-            setOnFocusChangeListener { _, focused -> if (!focused) saveAllowance() }
-        }
-        column.addView(allowance)
-        used = TextView(this)
-        column.addView(used)
+        column.addView(look.heading("Mobile-data budget"))
+        column.addView(look.card().apply {
+            addView(look.row().apply {
+                allowance = look.field("700").apply {
+                    inputType = InputType.TYPE_CLASS_NUMBER
+                    imeOptions = EditorInfo.IME_ACTION_DONE
+                    setText(prefs.allowanceMb.toString())
+                    setOnEditorActionListener { _, _, _ -> saveAllowance(); false }
+                    setOnFocusChangeListener { _, focused -> if (!focused) saveAllowance() }
+                    layoutParams = LinearLayout.LayoutParams(look.dp(96), Look.WRAP).apply { marginEnd = look.dp(12) }
+                }
+                addView(allowance)
+                addView(look.text("MB a day, then Teleport asks"))
+            })
+            usedBar = bar().apply { max = 1000 }
+            addView(usedBar)
+            used = look.quiet("")
+            addView(used)
+        })
 
         // Android draws apps edge to edge: keep the content clear of the bars.
         setContentView(ScrollView(this).apply {
+            setBackgroundColor(look.canvas)
             fitsSystemWindows = true
             addView(column)
         })
         handle(intent)
+    }
+
+    /** A thin progress bar in the accent colour. */
+    private fun bar() = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+        progressTintList = ColorStateList.valueOf(look.accent)
+        progressBackgroundTintList = ColorStateList.valueOf(look.track)
+        layoutParams = LinearLayout.LayoutParams(Look.MATCH, look.dp(6)).apply {
+            topMargin = look.dp(12)
+            bottomMargin = look.dp(8)
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -231,14 +273,14 @@ class MainActivity : Activity() {
             val installed = prefs.installedId(pkg) ?: known.values
                 .firstOrNull { it.getString("package") == pkg && it.getString("state") == "installed" }?.getString("id")
             val state = when {
-                id == active -> "downloading"
-                id == prefs.paused -> "paused"
-                id == installed -> "installed"
-                onPhone -> "on the phone"
-                id in wanted -> "queued"
-                was == "failed" -> "failed"
-                was == "held" -> "waiting for Wi-Fi"
-                else -> "on the dev machine"
+                id == active -> "Downloading"
+                id == prefs.paused -> "Paused"
+                id == installed -> "Installed"
+                onPhone -> "On the phone"
+                id in wanted -> "Queued"
+                was == "failed" -> "Failed"
+                was == "held" -> "Waiting for Wi-Fi"
+                else -> "On the dev machine"
             }
             val time = if (b.has("created")) (b.getDouble("created") * 1000).toLong() else b.optLong("time")
             return Row(id, pkg, b.optString("label").ifEmpty { pkg }, b.optString("message"),
@@ -251,17 +293,25 @@ class MainActivity : Activity() {
         return (fromServer + onlyHere).sortedByDescending { it.time }
     }
 
-    private fun tap(row: Row) {
-        when {
-            row.state == "paused" -> Engine.resume(this)
-            row.state == "downloading" || row.state == "queued" -> Unit
-            row.onPhone -> startActivity(Notify.installIntent(this, row.id, row.pkg, row.label))
-            row.onServer -> {
-                prefs.want(row.id)
-                Engine.check(this, byHand = true)
-            }
+    private fun colour(state: String) = when (state) {
+        "Installed", "Downloading" -> look.accent
+        "Failed" -> look.error
+        "Paused", "Waiting for Wi-Fi", "Queued" -> look.warn
+        "On the phone" -> look.ink
+        else -> look.weak
+    }
+
+    /** What tapping a build's button does, and what the button says. Null: nothing to do now. */
+    private fun action(row: Row): Pair<String, () -> Unit>? = when {
+        row.state == "Paused" -> "Resume" to { Engine.resume(this) }
+        row.state == "Downloading" || row.state == "Queued" -> null
+        row.onPhone -> (if (row.state == "Installed") "Reinstall" else "Install") to
+            { startActivity(Notify.installIntent(this, row.id, row.pkg, row.label)) }
+        row.onServer -> "Download" to {
+            prefs.want(row.id)
+            Engine.check(this, byHand = true)
         }
-        refresh()
+        else -> null
     }
 
     private fun showBuilds() {
@@ -271,37 +321,56 @@ class MainActivity : Activity() {
         for ((pkg, list) in byApp) {
             val newest = list.first()
             val isOpen = pkg in open
-            builds.addView(TextView(this).apply {
-                val count = if (list.size == 1) "1 build" else "${list.size} builds"
-                text = "${if (isOpen) "▾" else "▸"}  ${newest.label}\n      $count - newest: " +
-                    newest.message.ifEmpty { "version ${newest.version}" } + " - ${newest.state}"
-                textSize = 16f
-                setPadding(0, 24, 0, 24)
-                setOnClickListener {
-                    if (!open.add(pkg)) open.remove(pkg)
-                    showBuilds()
-                }
-            })
-            if (!isOpen) continue
-            for (row in list) {
-                val hint = when {
-                    row.state == "paused" -> " - tap to resume"
-                    row.state == "downloading" || row.state == "queued" -> ""
-                    row.state == "installed" -> " - tap to install again"
-                    row.onPhone -> " - tap to install"
-                    row.onServer -> " - tap to download"
-                    else -> ""
-                }
-                builds.addView(TextView(this).apply {
-                    text = row.message.ifEmpty { "(no message)" } + "\n" +
-                        time.format(Date(row.time)) + " - version ${row.version} - ${row.state}$hint"
-                    setPadding(72, 16, 0, 16)
-                    if (row.state == "installed") setTypeface(typeface, Typeface.BOLD)
-                    setOnClickListener { tap(row) }
+            val card = look.card()
+            // The app: tap to show or hide its builds.
+            card.addView(look.tappable(look.row().apply {
+                addView(look.caret(isOpen))
+                addView(LinearLayout(context).apply {
+                    orientation = LinearLayout.VERTICAL
+                    layoutParams = Look.fill()
+                    addView(look.text(newest.label, 16f, bold = true))
+                    val count = if (list.size == 1) "1 build" else "${list.size} builds"
+                    addView(look.quiet("$count · newest: " + newest.message.ifEmpty { "version ${newest.version}" }).apply {
+                        maxLines = 1
+                        ellipsize = android.text.TextUtils.TruncateAt.END
+                    })
                 })
+                addView(look.chip(newest.state, colour(newest.state)).apply {
+                    layoutParams = LinearLayout.LayoutParams(Look.WRAP, Look.WRAP).apply { marginStart = look.dp(8) }
+                })
+            }) {
+                if (!open.add(pkg)) open.remove(pkg)
+                showBuilds()
+            })
+            if (isOpen) {
+                for (row in list) {
+                    card.addView(look.divider())
+                    card.addView(look.row().apply {
+                        setPadding(0, look.dp(8), 0, 0)
+                        addView(LinearLayout(context).apply {
+                            orientation = LinearLayout.VERTICAL
+                            layoutParams = Look.fill()
+                            addView(look.text(row.message.ifEmpty { "No message" }))
+                            addView(look.quiet("${time.format(Date(row.time))} · version ${row.version}"))
+                            addView(look.text(row.state, 13f, colour(row.state), bold = row.state == "Installed"))
+                        })
+                        action(row)?.let { (label, tap) ->
+                            addView(look.button(label, primary = label == "Install", small = true) { tap(); refresh() }.apply {
+                                layoutParams = LinearLayout.LayoutParams(Look.WRAP, Look.WRAP).apply {
+                                    marginStart = look.dp(12)
+                                }
+                            })
+                        }
+                    })
+                }
             }
+            builds.addView(card)
         }
-        if (byApp.isEmpty()) builds.addView(TextView(this).apply { text = "None yet." })
+        if (byApp.isEmpty()) {
+            builds.addView(look.card().apply {
+                addView(look.quiet("No builds yet. Push one from the dev machine with: teleport app.apk"))
+            })
+        }
     }
 
     // --- everything
@@ -309,26 +378,31 @@ class MainActivity : Activity() {
     private fun refresh() {
         workMode.isChecked = prefs.workMode
         note.text = prefs.note
-        used.text = "Used today on mobile data: ${Notify.mb(prefs.usedToday)} of ${Notify.mb(prefs.allowanceToday)}"
+        val usedNow = prefs.usedToday
+        val allowed = prefs.allowanceToday
+        used.text = "Used today on mobile data: ${Notify.mb(usedNow)} of ${Notify.mb(allowed)}"
+        usedBar.progress = if (allowed > 0) (usedNow * 1000 / allowed).toInt().coerceAtMost(1000) else 0
         showDownload()
         showBuilds()
 
         checklist.removeAllViews()
-        fun item(ok: Boolean, text: String, fix: (() -> Unit)?) = checklist.addView(TextView(this).apply {
-            this.text = (if (ok) "✓  " else "✗  ") + text + (if (!ok && fix != null) "  - tap to fix" else "")
-            setPadding(0, 16, 0, 16)
-            if (!ok && fix != null) setOnClickListener { fix() }
+        fun item(ok: Boolean, text: String, fix: (() -> Unit)?) = checklist.addView(look.row().apply {
+            minimumHeight = look.dp(40)
+            gravity = Gravity.CENTER_VERTICAL
+            addView(look.dot(if (ok) look.ok else look.warn))
+            addView(look.text(text).apply { layoutParams = Look.fill() })
+            if (!ok && fix != null) addView(look.button("Fix", small = true) { fix() })
         })
         val mine = Uri.parse("package:$packageName")
         item(notificationsOn(), "Notifications allowed") {
             fixingNotifications = true
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         }
-        item(packageManager.canRequestPackageInstalls(), "Install unknown apps allowed for Teleport") {
+        item(packageManager.canRequestPackageInstalls(), "Install unknown apps allowed") {
             startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, mine))
         }
         item(getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName),
-            "Battery use unrestricted, so checks carry on with the screen off") {
+            "Battery unrestricted, so checks carry on with the screen off") {
             startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, mine))
         }
         item(prefs.reachable, "Dev machine reachable", null)

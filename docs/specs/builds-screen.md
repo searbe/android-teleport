@@ -20,6 +20,9 @@ In the human's words (4 Dec 2026):
 
 ## What I see and do on the phone
 
+- **It looks cared for.** "I know teleport isn't an app built for fun but can you make it a bit more
+  aesthetically pleasing? look at kiln's recent design pass for inspiration" (4 Dec 2026).
+
 - **One row per app,** by its name, with how many builds there are and what the newest is. Tapping
   it shows that app's recent builds; tapping again hides them.
 - **Each build** shows what changed, when, and where it is: on the dev machine, on the phone, or
