@@ -109,9 +109,12 @@ object Notify {
 
     fun installed(c: Context, pkg: String, label: String) {
         val launch = c.packageManager.getLaunchIntentForPackage(pkg)
-        val b = builder(c, BUILDS).setContentTitle("Installed - tap to open").setContentText(label).setAutoCancel(true)
+        // An app with nothing to open (no launcher activity) is installed all the same: don't promise a tap.
+        val b = builder(c, BUILDS).setContentTitle(if (launch != null) "Installed - tap to open" else "Installed")
+            .setContentText(label).setAutoCancel(true)
         if (launch != null) {
-            b.setContentIntent(PendingIntent.getActivity(c, pkg.hashCode(), launch, PendingIntent.FLAG_IMMUTABLE))
+            b.setContentIntent(PendingIntent.getActivity(
+                c, pkg.hashCode(), launch, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
         }
         manager(c).cancel(buildId(pkg))
         manager(c).notify(resultId(pkg), b.build())

@@ -13,6 +13,15 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
 
+    <!-- Android hides other apps from us unless we say what we look for. "Installed - tap to open"
+         needs to find the launcher activity of the app it just installed. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+
     <!-- Plain HTTP: the server is reached over Tailscale, which encrypts (docs/decisions/0005). -->
     <application
         android:label="Teleport"

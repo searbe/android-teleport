@@ -71,6 +71,8 @@ Platform APIs only: no AndroidX, no HTTP library. `minSdk 34`.
   tile opens the app with the request instead.
 - **The pairing code** is `Prefs.code`, copied into `Http.code` before each check and sent as
   `X-Teleport-Code`. A 401 becomes `NeedsCode` and a line telling me to run `teleport code`.
+- **Other apps are hidden from Teleport** unless the manifest's `<queries>` asks for them. Without
+  it `getLaunchIntentForPackage` returns nothing and "Installed - tap to open" did nothing on the Pixel.
 - **Plain HTTP** needs `usesCleartextTraffic` ([0005](../decisions/0005-tailscale-and-polling.md)).
 - **`-Pteleport.appId=… -Pteleport.versionCode=…`** builds the same app under another package, for
   something to push in tests.
