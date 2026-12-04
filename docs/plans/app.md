@@ -8,46 +8,36 @@ frozen_at:
 
 # Android app: plan
 
-One Activity and one foreground service. `minSdk 34` (only my Pixel needs to run it), `targetSdk`
-the latest, Kotlin, OkHttp. Today `app/` is an empty Activity; progress is tracked in [v1](v1.md)
-(P-03 and P-06).
+Platform APIs only: no AndroidX, no HTTP library. `minSdk 34` (only my Pixel needs to run it).
+Progress is tracked in [v1](v1.md) (P-03 onwards).
 
 ## Components
 
-- **`MainActivity`:** the setup checklist, connection status, the last 10 builds, the data budget
-  setting.
-- **`RelayService`:** a foreground service (`specialUse`). It holds the WebSocket, reconnects, runs
-  downloads (it is already foreground, so no separate worker is needed), tracks the data budget and
-  reacts to network changes. What keeping it alive takes is in
-  [0002](../decisions/0002-own-websocket-not-fcm.md).
-- **`ChunkStore`:** a local index of the chunks in previously downloaded APKs. It assembles new APKs
-  ([0004](../decisions/0004-chunked-delta-transfer.md)).
-- **`InstallReceiver`:** the Install notification action starts a PackageInstaller session; it also
-  receives the result ([installing](../specs/installing.md)).
-- **`BootReceiver`:** starts `RelayService` after a reboot.
-
-## Permissions
-
-`INTERNET`, `ACCESS_NETWORK_STATE`, `REQUEST_INSTALL_PACKAGES`, `POST_NOTIFICATIONS`,
-`FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_SPECIAL_USE`, `RECEIVE_BOOT_COMPLETED`,
-`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`.
+- **`MainActivity`:** the server's name, the work mode switch, "check now", the setup checklist, the
+  data budget setting and recent builds.
+- **`WorkService`:** a foreground service (`specialUse`) that exists while work mode is on. It shows
+  the permanent notification, schedules the poll alarm and watches for an unmetered network.
+- **`WorkTile`:** the quick-settings tile. It flips the same setting as the switch.
+- **`Engine`:** one background thread that does a check: ask the server, plan, download, verify,
+  notify. Everything that polls or taps "check now" goes through it, so two checks never overlap.
+- **`Store`:** the APKs and manifests kept on the phone, and the index of chunks in them.
+- **`InstallActivity`:** opened by the Install tap. It runs the PackageInstaller session and, being
+  in the foreground, can open Android's confirmation dialog when Android asks for one.
+- **`Receivers`:** the poll alarm, boot, and the notification buttons.
 
 ## Notifications
 
 | Channel | Importance | For |
 | --- | --- | --- |
-| Connection | min | The permanent foreground-service notification |
-| Builds | high | The "agent finished" ping |
+| Work mode | min | The permanent foreground-service notification |
+| Builds | high | "New build ready", "Installed", failures |
 | Data budget | high | Over-budget prompts |
 | Progress | low | Downloads |
 
-Actions: a new build has **Install** and **Later**. Over budget has **Download anyway (+700 MB)**
-and **Wait for Wi-Fi** ([cellular budget](../specs/cellular-budget.md)). An installed build opens the
-app on tap.
-
 ## Invariants
 
-- First-install confirmation uses the Intent from the `STATUS_PENDING_USER_ACTION` callback, launched
-  from the notification tap, never an Activity started from the background.
+- Nothing installs without the Install tap.
 - Updates ask for `SessionParams.setRequireUserAction(USER_ACTION_NOT_REQUIRED)`.
+- A partly downloaded build keeps its fetched chunks: a resumed download verifies what is in the
+  part file and fetches only the rest.
 - The phone keeps the last 2 APKs and their manifests per package.

@@ -19,11 +19,16 @@ as little setup per project as possible.
 
 ## What I asked for
 
-- **No Google, Firebase or Cloudflare.** One fixed-price VPS only, and nothing hosted or metered that
-  could bill unexpectedly.
+- **No Google, Firebase or Cloudflare,** and nothing hosted or metered that could bill unexpectedly.
+- **Tailscale, not a server on the internet** (4 Dec 2026): "mobile device on local network thanks to
+  tailscale", "mobile device checks in with teleport server on local network".
+- **One command:** "on this machine 'teleport foo.apk' or similar is all that is needed to get an apk
+  on a device".
+- **Work mode:** "when mobile device is in work mode it pings every 60 maybe 120 secs".
 - **Send only what changed.** Debug APKs are about 300 MB, so transfers are delta, with a full
   download as the fallback.
-- **Download automatically, install only on my tap.**
+- **Download automatically, install only on my tap:** "it should DOWNLOAD without a tap but prompt to
+  install, and notify when one is downloading".
 - **A cellular budget.** 700 MB a day of Teleport downloads on metered networks. Beyond that, ask
   me; each allow adds 700 MB.
 

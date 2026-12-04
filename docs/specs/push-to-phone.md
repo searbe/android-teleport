@@ -1,6 +1,6 @@
 ---
 kind: spec
-status: proposed
+status: building
 ---
 
 # Push a build to the phone
@@ -37,7 +37,7 @@ One-time setup:
 
 Work mode:
 
-- **A switch** for work mode. Which control is an open question below.
+- **A switch** for work mode: a tile in the pull-down tray, and the same switch in the app.
 - **On:** the phone asks the server for a new build every 60 seconds. Android requires a permanent
   notification while it does; it says work mode is on.
 - **Off:** no polling. Opening the app, or its "check now" button, asks once.
@@ -101,14 +101,21 @@ teleport status [build-id]
   measured.
 - A working day with work mode on has a measured, acceptable battery cost.
 
+## Settled without the human
+
+"write the spec but then just build it" (4 Dec 2026), so these are the agent's recommendations, taken
+as they stood. Change any of them here first.
+
+- **The work mode control** is a quick-settings tile (the pull-down tray) and the same switch in the
+  app. No home widget yet.
+- **The poll interval** is 60 seconds.
+- **The server starts itself.** `teleport foo.apk` starts it if it isn't running, so there is nothing
+  to install on the dev machine.
+- **Anything in my tailnet may talk to the server.** No tokens
+  ([0005](../decisions/0005-tailscale-and-polling.md)).
+- **Work mode stays on until I switch it off.**
+
 ## Open questions
 
-- **The work mode control.** "maybe a toggle, home widget, or one of those things in the pull-down
-  tray which we add?" Recommendation: a quick-settings tile (the pull-down tray), plus the same
-  switch in the app. A home widget later if the tile isn't enough.
-- **The poll interval.** "60 maybe 120 secs". Recommendation: start at 60 and measure battery.
-- **How the server runs.** Recommendation: a background service on the dev machine that starts at
-  login, so `teleport foo.apk` never has to start anything.
-- **Who may talk to the server.** Recommendation: anything in my tailnet, with no tokens, and the
-  server listens on the Tailscale address only.
-- **Does work mode switch itself off?** For example after some hours without a build.
+- Battery cost of work mode over a working day. Measure it.
+- How well polling survives the screen being off for a long time. Only the real phone can say.

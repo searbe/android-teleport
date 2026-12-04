@@ -16,6 +16,5 @@ one. Keep it to about one screen. Start from [`_template.md`](_template.md).
 
 | Plan | Status |
 | --- | --- |
-| [v1](v1.md): the milestones | implementing |
-| [Relay protocol](relay-protocol.md): HTTP API, WebSocket messages, storage, security | implementing |
-| [Android app](app.md): components, permissions, notifications | implementing |
+| [v1](v1.md): the parts, the flow and the milestones | implementing |
+| [Android app](app.md): components and notifications | implementing |

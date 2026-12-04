@@ -4,7 +4,7 @@ kind: decision
 
 # 0002. The phone keeps its own WebSocket open to the relay
 
-Decided 21 Oct 2026.
+Decided 21 Oct 2026. Superseded by [0005](0005-tailscale-and-polling.md).
 
 ## Context
 

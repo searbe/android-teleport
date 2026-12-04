@@ -4,7 +4,7 @@ kind: decision
 
 # 0004. Delta transfer by content-defined chunking
 
-Decided 21 Oct 2026.
+Decided 21 Oct 2026. Amended by [0006](0006-chunks-from-the-zip.md): how chunks are cut and stored.
 
 ## Context
 

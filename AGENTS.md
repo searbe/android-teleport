@@ -3,7 +3,7 @@
 Pushes APKs from the dev machine, where an AI agent builds Android apps, to my phone over the
 internet, with a notification saying what changed.
 
-`app/` is the Android app (Kotlin). `relay/` and `cli/` aren't built yet.
+`app/` is the Android app (Kotlin). `cli/teleport` is the CLI and server.
 
 Build: `. tools/env.sh` first, then `cd app && ./gradlew assembleDebug` (`installDebug` with the
 phone connected).
@@ -35,9 +35,9 @@ idea ─► /spec ─► (plan, if several parts change) ─► build ─► /la
 
 ## Always true
 
-- **The human's requirements:** one fixed-price VPS, with no Google, Firebase, Cloudflare or
-  anything metered. Delta transfers, with a full download as the fallback. Download automatically,
-  install only on my tap. 700 MB a day on metered networks, then ask (+700 MB per allow).
+- **The human's requirements:** the phone reaches this machine over Tailscale; no Google, Firebase,
+  Cloudflare or anything metered. Delta transfers, with a full download as the fallback. Download
+  automatically, install only on my tap. 700 MB a day on metered networks, then ask (+700 MB per allow).
 - **Installing:** the PackageInstaller session API, never the deprecated install intent. Any
   confirmation reaches me through a notification: the app is usually in the background.
 - **Minimal.** Single user, no databases, no frameworks beyond what the platform needs.

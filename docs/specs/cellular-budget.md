@@ -20,7 +20,8 @@ waits and asks me first.
   download) waiting - would go over today's 700 MB mobile-data budget", with **Download anyway
   (+700 MB)** and **Wait for Wi-Fi**.
 - **Download anyway** raises today's allowance by 700 MB.
-- **A held build downloads by itself** as soon as an unmetered network appears.
+- **A held build downloads by itself** as soon as an unmetered network appears, while work mode is
+  on. With work mode off it waits until I open the app.
 - **The allowance** starts at 700 MB a day and can be changed in settings.
 
 ## What the agent sees and does
@@ -36,7 +37,7 @@ A held build is reported as held for the budget. It is not a failure
   midnight.
 - **The size is known before anything is fetched:** it is the sum of the chunks the phone doesn't
   have. If used today plus that size is over the allowance on a metered network, don't download.
-- **Keep-alive pings and manifests** are tiny and not counted.
+- **Polls and manifests** are tiny and not counted.
 
 ## Edge cases
 

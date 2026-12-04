@@ -4,7 +4,7 @@ kind: decision
 
 # 0003. A relay on one small fixed-price VPS
 
-Decided 21 Oct 2026.
+Decided 21 Oct 2026. Superseded by [0005](0005-tailscale-and-polling.md).
 
 ## Context
 
@@ -29,7 +29,7 @@ human wants a predictable cost and no Google or Cloudflare ([why](../why.md)).
 
 - The relay can be developed and tested entirely on the dev machine (localhost, phone on the same
   Wi-Fi) before any VPS exists.
-- A VPS to keep patched ([relay protocol](../plans/relay-protocol.md)).
+- A VPS to keep patched.
 
 ## Alternatives considered
 

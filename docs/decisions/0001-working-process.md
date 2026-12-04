@@ -21,7 +21,7 @@ asked to "copy the working process from" `pctheftauto` (Little Vehicle Steal), `
 5. **From Dictate:** its commit message shape, and its rule that tests test behaviour
    ([workflow](../guides/workflow.md#commits), [verification](../guides/verification.md)). Dictate
    has no process files of its own to copy.
-6. **The design document was split** into `why.md`, three specs, three plans, three decisions and the
+6. **The design document was split** into `why.md`, three specs, plans, three decisions and the
    inbox. The progress log became the Progress list in the [v1 plan](../plans/v1.md).
 7. **Kept from Teleport's first process:** every chunk of work ends working and committed, so work
    can stop at any point.
@@ -29,7 +29,7 @@ asked to "copy the working process from" `pctheftauto` (Little Vehicle Steal), `
 ## Consequences
 
 - Where work resumes is the first unticked Progress item, not a dated log entry.
-- The three plans describe parts that aren't built yet. They freeze as each part lands.
+- The plans describe parts that aren't built yet. They freeze as each part lands.
 
 ## Alternatives considered
 

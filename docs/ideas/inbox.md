@@ -13,21 +13,13 @@ Tailscale, a server on the dev machine, and polling in work mode: now in the
 
 From the 21 Oct 2026 design: what was left for after v1.
 
-- **LAN fast path.** Prefer local Wi-Fi when the dev machine and phone are on the same LAN.
-  - `teleport push` also serves its chunks on the LAN for a few minutes and includes
-    `lan_urls: ["http://192.168.1.20:8765/?t=<one-time token>"]` in the build message.
-  - The app tries the LAN source first (about 2 s connect timeout), then falls back to the relay.
-  - Chunk and whole-file hashes make the source irrelevant for integrity.
-  - The notification itself still goes via the relay WebSocket.
-- **QR pairing.** `teleport pair` prints a QR code the app scans for the relay URL and device token.
+- **QR pairing.** `teleport pair` prints a QR code the app scans for the server's name.
+- **A home widget for work mode,** if the tile isn't enough.
 - **Signing-cert allowlist.** The app keeps a list of signing-certificate fingerprints and refuses
-  others, so a compromised relay can't push a brand-new package.
+  others, so a compromised server can't push a brand-new package.
 - **Multiple devices; multiple apps with a history;** "roll back to previous build".
-- **Phone → agent feedback.** Reply to the notification with the next instruction. The WebSocket
-  already gives a two-way channel for this.
+- **Phone → agent feedback.** Reply to the notification with the next instruction.
 - **Auto-install updates.** A toggle: the same no-dialog update path, minus my tap.
-- **FCM as a wake-up signal only,** if the WebSocket's battery use or reliability disappoint.
-  ⚠ conflicts with: no Google ([why](../why.md)).
 - **A Claude Code Stop hook** that pushes after a successful build.
 
 ## Open questions
