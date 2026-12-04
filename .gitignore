@@ -17,3 +17,6 @@ __pycache__/
 *.keystore
 !debug-shared.keystore
 secrets/
+
+# Agent worktrees
+.claude/worktrees/

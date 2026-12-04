@@ -1,0 +1,2 @@
+# Paths (globs) other work builds on. A change here since the last checkpoint makes the status hook offer /checkpoint.
+# Add entries as they appear, e.g. the chunking code and the relay's HTTP and WebSocket handlers.
