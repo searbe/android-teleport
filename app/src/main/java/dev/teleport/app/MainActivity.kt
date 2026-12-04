@@ -35,6 +35,7 @@ class MainActivity : Activity() {
     private lateinit var prefs: Prefs
     private lateinit var look: Look
     private lateinit var server: EditText
+    private lateinit var code: EditText
     private lateinit var workMode: Switch
     private lateinit var note: TextView
     private lateinit var checklist: LinearLayout
@@ -95,6 +96,14 @@ class MainActivity : Activity() {
                 setOnEditorActionListener { _, _, _ -> saveAndCheck(); false }
             }
             addView(server)
+            code = look.field("Pairing code, from `teleport code` on the dev machine").apply {
+                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+                imeOptions = EditorInfo.IME_ACTION_DONE
+                setText(prefs.code.chunked(4).joinToString("-"))
+                setOnEditorActionListener { _, _, _ -> saveAndCheck(); false }
+                layoutParams = LinearLayout.LayoutParams(Look.MATCH, Look.WRAP).apply { topMargin = look.dp(8) }
+            }
+            addView(code)
             addView(look.row().apply {
                 setPadding(0, look.dp(14), 0, look.dp(14))
                 addView(LinearLayout(context).apply {
@@ -211,6 +220,7 @@ class MainActivity : Activity() {
 
     private fun saveAndCheck() {
         prefs.server = server.text.toString()
+        prefs.code = code.text.toString()
         note.text = "Checking…"
         Engine.check(this, byHand = true)
     }
@@ -221,6 +231,7 @@ class MainActivity : Activity() {
 
     private fun setWorkMode(on: Boolean) {
         prefs.server = server.text.toString()
+        prefs.code = code.text.toString()
         try {
             WorkService.set(this, on)
         } catch (e: Exception) {

@@ -40,14 +40,25 @@ class Agent:
         run = subprocess.run([sys.executable, TELEPORT, *args], env=self.env, capture_output=True, text=True)
         return run.returncode, run.stdout + run.stderr
 
+    code = None     # the pairing code this "phone" sends, once it has been given one
+
     def get(self, path, headers=None):
-        with urllib.request.urlopen(urllib.request.Request(self.url + path, headers=headers or {}), timeout=10) as r:
+        headers = dict(headers or {}, **({"X-Teleport-Code": self.code} if self.code else {}))
+        with urllib.request.urlopen(urllib.request.Request(self.url + path, headers=headers), timeout=10) as r:
             return r.read()
 
     def post(self, path, value):
-        req = urllib.request.Request(self.url + path, data=json.dumps(value).encode(), method="POST")
+        headers = {"X-Teleport-Code": self.code} if self.code else {}
+        req = urllib.request.Request(self.url + path, data=json.dumps(value).encode(), method="POST", headers=headers)
         with urllib.request.urlopen(req, timeout=10) as r:
             return json.load(r)
+
+    def refused(self, call):
+        try:
+            call()
+        except urllib.error.HTTPError as e:
+            return e.code == 401
+        return False
 
 
 class Phone:
@@ -197,6 +208,32 @@ def main():
                 raise AssertionError(f"{path} was served")
             except urllib.error.HTTPError as e:
                 assert e.code == 404
+
+        # Pairing. Until a phone shows the code the server answers anyone, and says so.
+        code, out = agent.teleport("code")
+        assert "not paired" in out, out
+        shown = out.split("code ")[1].split(" ")[0]             # as printed: abcd-efgh
+        agent.code = "wrong-one"
+        agent.get("/latest")                                    # a wrong code doesn't pair, or lock
+        assert "not paired" in agent.teleport("status")[1]
+        agent.code = shown.upper()                              # typed with capitals and the hyphen
+        agent.get("/latest")
+        code, out = agent.teleport("status")
+        assert "paired: only a phone with the code" in out, out
+        # From now on nothing is answered without it: not the list, a build, or a status.
+        agent.code = None
+        newest_id = [b for b in agent_home.joinpath("builds").iterdir()][0].name
+        assert agent.refused(lambda: agent.get("/latest"))
+        assert agent.refused(lambda: agent.get(f"/builds/{newest_id}/apk"))
+        assert agent.refused(lambda: agent.post(f"/builds/{newest_id}/status", {"state": "failed"}))
+        agent.code = "wrong-one"
+        assert agent.refused(lambda: agent.get("/latest"))
+        agent.code = shown
+        agent.get(f"/builds/{newest_id}/manifest")
+        # A new code unpairs: the phone has to be given it again.
+        code, out = agent.teleport("code", "--new")
+        assert "not paired" in out and shown not in out, out
+        agent.code = None
 
         # Only this machine can push: nothing sent over the network adds, replaces or removes a build.
         newest = [b for b in json.loads(agent.get("/latest"))["builds"] if b["package"] == "com.example"][0]

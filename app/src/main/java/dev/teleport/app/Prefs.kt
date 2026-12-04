@@ -14,6 +14,11 @@ class Prefs(context: Context) {
         get() = p.getString("server", "") ?: ""
         set(v) = p.edit().putString("server", v.trim()).apply()
 
+    /** The pairing code from `teleport code`, sent with every request. Letters and digits only. */
+    var code: String
+        get() = p.getString("code", "") ?: ""
+        set(v) = p.edit().putString("code", v.lowercase().filter { it.isLetterOrDigit() }).apply()
+
     val baseUrl: String?
         get() {
             val s = server.removePrefix("http://").trimEnd('/')

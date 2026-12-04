@@ -43,8 +43,7 @@ States are `downloading`, `paused`, `held_for_budget`, `downloaded`, `installed`
   write to. Keep it that way: don't add a request that changes a build. The human asked for this on
   4 Dec 2026: "only localhost / this PC can push builds".
 - **What the network can change** is a build's `status.json` and `phone.json`, which is how the
-  phone reports. Anyone who can reach the server can post a status; it changes what `teleport
-  status` prints, never a build.
+  phone reports. Once paired, only a sender with the code can.
 
 ## Gotchas
 
@@ -55,7 +54,8 @@ States are `downloading`, `paused`, `held_for_budget`, `downloaded`, `installed`
   home network's address is there so the phone can connect by local IP. Tailscale in user space delivers to `127.0.0.1`.
 - **`TELEPORT_SLOW=150`** makes the server send APKs at about 150 kB/s per connection, to test pause,
   resume and retry.
-- **No authentication** ([0005](../decisions/0005-tailscale-and-polling.md)).
+- **Pairing** ([0007](../decisions/0007-pairing-code.md)): `allowed()` guards every request but
+  `/health`. The store's `code` and `paired` files are the whole state.
 - **`installed` and `failed` carry no byte count,** so the server keeps the count from the status
   before.
 - **`--wait` never hangs:** after `--timeout` seconds (300) it says the phone hasn't finished and

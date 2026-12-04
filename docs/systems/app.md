@@ -69,6 +69,8 @@ Platform APIs only: no AndroidX, no HTTP library. `minSdk 34`.
   "downloaded" and was announced again and again.
 - **The tile can start the service from the background** on the emulator. If Android refuses, the
   tile opens the app with the request instead.
+- **The pairing code** is `Prefs.code`, copied into `Http.code` before each check and sent as
+  `X-Teleport-Code`. A 401 becomes `NeedsCode` and a line telling me to run `teleport code`.
 - **Plain HTTP** needs `usesCleartextTraffic` ([0005](../decisions/0005-tailscale-and-polling.md)).
 - **`-Pteleport.appId=… -Pteleport.versionCode=…`** builds the same app under another package, for
   something to push in tests.

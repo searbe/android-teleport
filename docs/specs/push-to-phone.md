@@ -31,7 +31,8 @@ One-time setup:
 1. Tailscale is on the phone and the dev machine, in the same tailnet.
 2. Build the Teleport app and sideload it once, over USB. After that Teleport can update itself: it
    is just another APK.
-3. In the app, enter the dev machine's Tailscale name. The app walks through each prerequisite with a
+3. On the dev machine, `teleport code` prints a pairing code. In the app, enter the dev machine's
+   Tailscale name or address, and that code. The app walks through each prerequisite with a
    green tick and a link to the right settings screen: notifications, "Install unknown apps" for
    Teleport, server reachable.
 
@@ -111,8 +112,8 @@ as they stood. Change any of them here first.
 - **The poll interval** is 60 seconds.
 - **The server starts itself.** `teleport foo.apk` starts it if it isn't running, so there is nothing
   to install on the dev machine.
-- **Anything in my tailnet may talk to the server.** No tokens
-  ([0005](../decisions/0005-tailscale-and-polling.md)).
+- **Anything in my tailnet may talk to the server** until the phone is paired; after that only a
+  phone with the pairing code ([0007](../decisions/0007-pairing-code.md)).
 - **Work mode stays on until I switch it off.**
 
 ## Open questions

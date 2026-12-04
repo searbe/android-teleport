@@ -32,6 +32,7 @@ and finds `aapt2` under `~/Android/Sdk`.
 | `failed: …` | 1 | The phone couldn't download it. The reason is on the line |
 | `warning: notifications are off …` | | The human won't see anything until they allow notifications in the Teleport app |
 | `… with work mode off …` | | The phone only asks when the Teleport app is opened |
+| `warning: not paired …` | | Anyone on the network can fetch builds until the human types the code into the app. Pass it on |
 
 `teleport status` shows the same later. `--timeout SECONDS` changes how long `--wait` gives the phone
 (300 by default).

@@ -3,6 +3,7 @@
 
     teleport <apk> [-m MESSAGE] [--wait]    hand a build to the server (starting it if needed)
     teleport status [build-id]              what the phone has done with recent builds
+    teleport code [--new]                   the pairing code to type into the app, once
     teleport serve                          run the server in the foreground
 
 The CLI writes builds into a store on disk and the server serves that store to the phone.
@@ -11,6 +12,7 @@ See docs/plans/v1.md for the flow and docs/decisions/0006-chunks-from-the-zip.md
 import argparse
 import glob
 import hashlib
+import hmac
 import json
 import os
 import re
@@ -199,6 +201,42 @@ def status_line(status, size):
     return "waiting: the phone hasn't fetched it yet"
 
 
+# ---------------------------------------------------------------- pairing
+
+CODE_LETTERS = "abcdefghjkmnpqrstuvwxyz23456789"    # no 0, o, 1, l, i: it is typed on a phone
+
+
+def tidy(code):
+    return re.sub(r"[^a-z0-9]", "", (code or "").lower())
+
+
+def pairing_code():
+    """The shared secret, made the first time it is needed. See docs/decisions/0007."""
+    path = HOME / "code"
+    try:
+        return tidy(path.read_text())
+    except OSError:
+        HOME.mkdir(parents=True, exist_ok=True)
+        code = "".join(secrets.choice(CODE_LETTERS) for _ in range(8))
+        path.write_text(code + "\n")
+        path.chmod(0o600)
+        return code
+
+
+def paired():
+    """Once a phone has shown the code, the server answers nobody without it."""
+    return (HOME / "paired").exists()
+
+
+def pairing_line():
+    code = pairing_code()
+    shown = f"{code[:4]}-{code[4:]}"
+    if paired():
+        return f"paired: only a phone with the code {shown} is answered"
+    return (f"warning: not paired, so anyone who can reach this machine can fetch builds. "
+            f"Type the code {shown} into the Teleport app, under Dev machine.")
+
+
 # ---------------------------------------------------------------- the server
 
 class Handler(BaseHTTPRequestHandler):
@@ -219,10 +257,26 @@ class Handler(BaseHTTPRequestHandler):
         d = BUILDS / build_id
         return d if ID.match(build_id) and (d / "build.json").exists() else None
 
+    def allowed(self):
+        """Pairing: the first request with the right code locks the server to that code."""
+        given = tidy(self.headers.get("X-Teleport-Code"))
+        right = bool(given) and hmac.compare_digest(given, pairing_code())
+        if right and not paired():
+            (HOME / "paired").write_text(f"{time.time()} {self.client_address[0]}\n")
+        if right or not paired():
+            return True
+        time.sleep(1)       # slow down guessing
+        self.send_json({"error": "pairing code needed"}, 401)
+        return False
+
     def do_GET(self):
         path = self.path.split("?")[0]
         if path == "/health":
+            if self.client_address[0] != "127.0.0.1":     # the CLI's own check, from this machine
+                return self.send_json({"error": "not found"}, 404)
             return self.send_json({"ok": True, "pid": os.getpid(), "home": str(HOME)})
+        if not self.allowed():
+            return
         if path == "/latest":
             said = dict(pair.split("=", 1) for pair in self.path.partition("?")[2].split("&") if "=" in pair)
             write_json(HOME / "phone.json", {"last_seen": time.time(), "address": self.client_address[0],
@@ -272,6 +326,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         length = int(self.headers.get("Content-Length") or 0)
         body = self.rfile.read(length) if 0 < length <= 65536 else b""
+        if not self.allowed():
+            return
         m = re.match(r"^/builds/([^/]+)/status$", self.path.split("?")[0])
         d = m and self.build_dir(m.group(1))
         if not d:
@@ -299,6 +355,7 @@ def tailscale_addresses():
 
 def serve():
     BUILDS.mkdir(parents=True, exist_ok=True)
+    pairing_code()
     hosts = ["127.0.0.1"] + tailscale_addresses()
     hosts += [h for h in os.environ.get("TELEPORT_HOST", "").split(",") if h]
     try:    # extra addresses to listen on, one per line, e.g. this machine's address on the home network
@@ -388,6 +445,8 @@ def push(args):
     if started:
         print(started)
     print(phone_line(), flush=True)
+    if not paired():
+        print(pairing_line(), flush=True)
     if args.wait:
         sys.exit(wait(build_id, size, args.timeout))
 
@@ -424,6 +483,7 @@ def status(args):
     if not builds:
         print("no builds")
     print(phone_line())
+    print(pairing_line())
     if not health():
         print("server not running: the next `teleport <apk>` starts it")
 
@@ -436,6 +496,13 @@ def main():
         p = argparse.ArgumentParser(prog="teleport status")
         p.add_argument("build_id", nargs="?")
         return status(p.parse_args(argv[1:]))
+    if argv and argv[0] == "code":
+        p = argparse.ArgumentParser(prog="teleport code")
+        p.add_argument("--new", action="store_true", help="make a new code; the phone must be given it again")
+        if p.parse_args(argv[1:]).new:
+            for name in ("code", "paired"):
+                (HOME / name).unlink(missing_ok=True)
+        return print(pairing_line())
     if argv and argv[0] == "push":
         argv = argv[1:]
     p = argparse.ArgumentParser(prog="teleport", description="Get an APK onto my phone.",

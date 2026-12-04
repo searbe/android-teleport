@@ -15,4 +15,5 @@ exists is accepted. To change one, write a new record that supersedes it.
 | [0003](0003-vps-relay.md) | A relay on one small fixed-price VPS, with our own caps. Superseded by 0005 |
 | [0004](0004-chunked-delta-transfer.md) | Delta transfer by content-defined chunking; only the CLI chunks. Amended by 0006 |
 | [0005](0005-tailscale-and-polling.md) | The phone reaches a server on the dev machine over Tailscale and polls it in work mode; supersedes 0002 and 0003 |
+| [0007](0007-pairing-code.md) | A pairing code, typed into the app once; the server locks to it the first time the phone shows it; amends 0005 |
 | [0006](0006-chunks-from-the-zip.md) | Chunks follow the APK's zip entries and are fetched as byte ranges; amends 0004 |

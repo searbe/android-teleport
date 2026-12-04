@@ -102,9 +102,14 @@ object Engine {
             p.note = "Enter the dev machine's Tailscale name or IP address to start."
             return
         }
+        Http.code = p.code
         val reply = try {
             val canNotify = c.getSystemService(NotificationManager::class.java).areNotificationsEnabled()
             Http.json("$base/latest?notifications=${if (canNotify) 1 else 0}&work_mode=${if (p.workMode) 1 else 0}")
+        } catch (e: NeedsCode) {
+            p.reachable = false
+            p.note = "The dev machine wants its pairing code. Run `teleport code` there and enter it above."
+            return
         } catch (e: Exception) {
             p.reachable = false
             p.note = "Can't reach ${p.server} (${e.message}). Check this phone is on the same network or Tailscale, and the dev machine is awake."
@@ -147,6 +152,7 @@ object Engine {
 
     fun reportAsync(context: Context, id: String, state: String, error: String = "") {
         val base = Prefs(context).baseUrl ?: return
+        Http.code = Prefs(context).code
         Thread { report(base, id, state, error = error) }.start()
     }
 }
@@ -458,16 +464,24 @@ private fun ByteArray.hex() = joinToString("") { "%02x".format(it) }
 
 fun JSONArray.objects(): List<JSONObject> = (0 until length()).map { getJSONObject(it) }
 
+/** The dev machine is paired with a code, and ours is missing or wrong. */
+class NeedsCode : IOException("the pairing code is missing or wrong")
+
 object Http {
+    /** The pairing code, sent with every request. Set from [Prefs] before each check. */
+    @Volatile var code = ""
+
     private fun open(url: String): HttpURLConnection =
         (URL(url).openConnection() as HttpURLConnection).apply {
             connectTimeout = 10_000
             readTimeout = 20_000
+            if (code.isNotEmpty()) setRequestProperty("X-Teleport-Code", code)
         }
 
     fun json(url: String): JSONObject {
         val c = open(url)
         try {
+            if (c.responseCode == 401) throw NeedsCode()
             if (c.responseCode != 200) throw IOException("the server answered ${c.responseCode}")
             return JSONObject(c.inputStream.readBytes().decodeToString())
         } finally {
@@ -495,6 +509,7 @@ object Http {
         if (c.responseCode != 206) {
             val code = c.responseCode
             c.disconnect()
+            if (code == 401) throw NeedsCode()
             throw IOException("the server answered $code to a range request")
         }
         return c.inputStream
