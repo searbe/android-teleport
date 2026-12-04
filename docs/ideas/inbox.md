@@ -9,6 +9,11 @@ kind: inbox
 Tailscale, a server on the dev machine, and polling in work mode: now in the
 [push to phone](../specs/push-to-phone.md) spec.
 
+## Rust (4 Dec 2026)
+
+- **Rust for the CLI and server.** "Maybe use rust instead of python".
+  ⚠ conflicts with: the CLI is Python, standard library only ([cli](../systems/cli.md)).
+
 ## Later, from the first design
 
 From the 21 Oct 2026 design: what was left for after v1.
