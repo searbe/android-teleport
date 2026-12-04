@@ -116,7 +116,8 @@ def make_apk(path, rng, changed=False):
 
 def main():
     tmp = Path(tempfile.mkdtemp(prefix="teleport-test-"))
-    agent = Agent(tmp / "home", free_port())
+    agent_home = tmp / "home"
+    agent = Agent(agent_home, free_port())
     phone = Phone(agent)
     rng = random.Random()
     v1, v2 = tmp / "v1.apk", tmp / "v2.apk"
@@ -196,6 +197,19 @@ def main():
                 raise AssertionError(f"{path} was served")
             except urllib.error.HTTPError as e:
                 assert e.code == 404
+
+        # Only this machine can push: nothing sent over the network adds, replaces or removes a build.
+        before = sorted(p.name for p in (agent_home / "builds").iterdir())
+        for method, path in (("POST", "/builds"), ("PUT", "/builds/x/apk"), ("POST", "/builds/new/manifest"),
+                             ("PUT", f"/builds/{newest['id']}/apk"), ("DELETE", f"/builds/{newest['id']}")):
+            req = urllib.request.Request(agent.url + path, data=b"not an apk", method=method)
+            try:
+                urllib.request.urlopen(req, timeout=10)
+                raise AssertionError(f"{method} {path} was accepted")
+            except urllib.error.HTTPError as e:
+                assert e.code in (404, 501), f"{method} {path} answered {e.code}"
+        assert sorted(p.name for p in (agent_home / "builds").iterdir()) == before
+        assert (agent_home / "builds" / newest["id"] / "app.apk").read_bytes() == v1.read_bytes()
 
         # A real APK, read with aapt2, if the app has been built.
         real = ROOT / "app/build/outputs/apk/debug/teleport-debug.apk"

@@ -36,6 +36,16 @@ the store; `teleport serve` serves the store to the phone. They share nothing bu
 
 States are `downloading`, `paused`, `held_for_budget`, `downloaded`, `installed` and `failed`.
 
+## Rules
+
+- **Only this machine can push.** The server has no way to take a build: no upload, replace or
+  delete. A build arrives only by `teleport <apk>` writing into the store, which only this user can
+  write to. Keep it that way: don't add a request that changes a build. The human asked for this on
+  4 Dec 2026: "only localhost / this PC can push builds".
+- **What the network can change** is a build's `status.json` and `phone.json`, which is how the
+  phone reports. Anyone who can reach the server can post a status; it changes what `teleport
+  status` prints, never a build.
+
 ## Gotchas
 
 - **The server starts itself.** `teleport <apk>` starts a detached `teleport serve` when
