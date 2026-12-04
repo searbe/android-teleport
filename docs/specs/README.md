@@ -16,6 +16,6 @@ the phone, and the agent at the CLI. It's the authority for intent. `/spec` writ
 
 | Spec | Status |
 | --- | --- |
-| [Push a build to the phone](push-to-phone.md) | building |
+| [Push a build to the phone](push-to-phone.md) | proposed (the Tailscale shape; the plans still describe the VPS relay) |
 | [Installing a build](installing.md) | building |
 | [Cellular data budget](cellular-budget.md) | building |
