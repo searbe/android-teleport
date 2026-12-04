@@ -9,7 +9,7 @@ Platform APIs only: no AndroidX, no HTTP library. `minSdk 34`.
 
 | File | Owns |
 | --- | --- |
-| `MainActivity.kt` | The one screen: server name, work mode switch, "check now", setup checklist, budget, recent builds |
+| `MainActivity.kt` | The one screen: server name, work mode switch, "check now", the download in progress, builds by app, setup checklist, budget |
 | `Work.kt` | Work mode: `WorkService` (foreground, `specialUse`), the poll alarm, the tile, boot and notification-button receivers |
 | `Engine.kt` | A check: ask `/latest`, plan, download, verify, notify. Also `Http` and `Net.metered` |
 | `Store.kt` | The APKs and manifests kept on the phone, and the index of chunks in them |
@@ -27,8 +27,18 @@ Platform APIs only: no AndroidX, no HTTP library. `minSdk 34`.
   the notification's Install button or a row in recent builds opens it.
 - **A build is handled once it is downloaded and offered.** A build that failed verification twice
   is marked failed and not retried until "check now".
-- **A dropped connection isn't a failure.** The part file stays; the next check verifies what is in
-  it and fetches the rest.
+- **A dropped connection isn't a failure.** A download runs on 4 connections, each asking for up to
+  2 MB at a time. A connection that drops retries from the chunk it was on, up to 6 times in a row;
+  if that fails the download stops, the part file stays, and a check is scheduled 20 s later (20
+  times at most, then the next poll or tap).
+- **Pause is a setting, not a state of the thread.** `Prefs.paused` holds the build's id; checks skip
+  that build until Resume clears it. A paused or stopped download loses only its unfinished chunks
+  (1 MB each at most).
+- **The builds list is the server's list joined with the phone's.** Each check stores the server's
+  `all` in `Prefs.catalog`. Tapping a build that isn't on the phone adds its id to `Prefs.wanted`,
+  and the check downloads it after the newest builds. A wanted build never becomes "handled", so
+  the newest build isn't offered again because of it.
+- **Which build is installed** is `Prefs.installedId(pkg)`: the last one Teleport installed.
 
 ## Gotchas
 
@@ -46,8 +56,10 @@ Platform APIs only: no AndroidX, no HTTP library. `minSdk 34`.
 - **Metered is judged from the real networks, not the active one.** Tailscale is a VPN and a VPN can
   report itself metered whatever is underneath.
 - **A new build needing no download is never held:** zero bytes can't go over the budget.
-- **Teleport updating itself kills the process.** `BootReceiver` also handles `MY_PACKAGE_REPLACED`
-  and turns work mode back on.
+- **Teleport updating itself kills the process** before it hears the install worked. `BootReceiver`
+  handles `MY_PACKAGE_REPLACED`: it turns work mode back on, and `Own.settle` marks Teleport's own
+  builds installed, tells the server and takes down the notification. Without it the build stayed
+  "downloaded" and was announced again and again.
 - **The tile can start the service from the background** on the emulator. If Android refuses, the
   tile opens the app with the request instead.
 - **Plain HTTP** needs `usesCleartextTraffic` ([0005](../decisions/0005-tailscale-and-polling.md)).

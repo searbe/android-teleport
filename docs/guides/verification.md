@@ -32,6 +32,9 @@ adb install -r app/build/outputs/apk/debug/teleport-debug.apk
 - **Mobile data:** `adb shell svc wifi disable`. Set the allowance to 0 in the app to make any
   download go over.
 - **The tile:** `adb shell cmd statusbar add-tile dev.teleport.app/.WorkTile`, then `click-tile`.
+- **A slow download,** to have time to pause it: start the server with `TELEPORT_SLOW=150`.
+- **While a download is moving, `uiautomator dump` returns nothing.** Take a screenshot and tap by
+  position instead.
 - **Look:** `adb exec-out screencap -p > shot.png`, and
   `adb shell dumpsys notification --noredact` for notification text and buttons.
 

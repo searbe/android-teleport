@@ -31,11 +31,12 @@ HOME = Path(os.environ.get("TELEPORT_HOME")
             or Path(os.environ.get("XDG_DATA_HOME") or "~/.local/share").expanduser() / "teleport")
 PORT = int(os.environ.get("TELEPORT_PORT", "8765"))
 BUILDS = HOME / "builds"
+SLOW = int(os.environ.get("TELEPORT_SLOW", "0"))   # serve APKs at about this many kB/s, for tests
 
 BIG_ENTRY = 64 * 1024        # an entry with this much data gets chunks of its own
-PIECE = 4 * 1024 * 1024      # no chunk is longer than this
+PIECE = 1024 * 1024          # no chunk is longer than this: a paused download loses at most one
 RUN_CUT = 32                 # a run of small entries ends at about 1 entry name in this many
-KEEP = 3                     # builds kept per package
+KEEP = 5                     # builds kept per package: the ones the phone can go back to
 LISTENING = 150              # seconds since the phone last asked for it to count as listening
 ID = re.compile(r"^[0-9A-Za-z-]{1,64}$")
 
@@ -189,6 +190,8 @@ def status_line(status, size):
         return f"downloaded: transferred {done} of {mb(size)}"
     if state == "installed":
         return f"installed: transferred {done} of {mb(size)}"
+    if state == "paused":
+        return f"paused on the phone at {done} of {mb(status.get('total', 0))}"
     if state == "held_for_budget":
         return "held_for_budget: waiting for Wi-Fi or for approval on the phone"
     if state == "failed":
@@ -225,7 +228,8 @@ class Handler(BaseHTTPRequestHandler):
             write_json(HOME / "phone.json", {"last_seen": time.time(), "address": self.client_address[0],
                                              "notifications": said.get("notifications"),
                                              "work_mode": said.get("work_mode")})
-            return self.send_json({"builds": latest_builds()})
+            # "builds" is what to download; "all" is everything the phone could go back to.
+            return self.send_json({"builds": latest_builds(), "all": all_builds()})
         m = re.match(r"^/builds/([^/]+)/(manifest|apk)$", path)
         d = m and self.build_dir(m.group(1))
         if not d:
@@ -257,11 +261,13 @@ class Handler(BaseHTTPRequestHandler):
             f.seek(start)
             left = end - start + 1
             while left:
-                data = f.read(min(left, 256 * 1024))
+                data = f.read(min(left, 16 * 1024 if SLOW else 256 * 1024))
                 if not data:
                     break
                 self.wfile.write(data)
                 left -= len(data)
+                if SLOW:    # for testing pause, resume and retry: about SLOW kB/s per connection
+                    time.sleep(len(data) / (SLOW * 1000))
 
     def do_POST(self):
         length = int(self.headers.get("Content-Length") or 0)
@@ -397,7 +403,7 @@ def wait(build_id, size, timeout):
             print(line, flush=True)
             last = line
         state = status.get("state")
-        if state in ("downloaded", "installed", "held_for_budget"):
+        if state in ("downloaded", "installed", "held_for_budget", "paused"):
             return 0
         if state == "failed":
             return 1

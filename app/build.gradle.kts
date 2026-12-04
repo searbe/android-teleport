@@ -11,7 +11,7 @@ android {
         applicationId = (findProperty("teleport.appId") as String?) ?: "dev.teleport.app"
         minSdk = 34
         targetSdk = 37
-        versionCode = (findProperty("teleport.versionCode") as String?)?.toInt() ?: 4
+        versionCode = (findProperty("teleport.versionCode") as String?)?.toInt() ?: 6
         versionName = "0.1"
     }
 

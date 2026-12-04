@@ -65,10 +65,17 @@ object Notify {
         .addAction(Notification.Action.Builder(null, "Turn off", action(c, ActionReceiver.WORK_OFF)).build())
         .build()
 
-    fun progress(c: Context, label: String, done: Long, total: Long) {
+    fun speed(bytesPerSecond: Long): String =
+        if (bytesPerSecond >= Prefs.MB) "%.1f MB/s".format(bytesPerSecond / 1e6) else "${bytesPerSecond / 1000} kB/s"
+
+    fun progressText(done: Long, total: Long, bytesPerSecond: Long, reconnecting: Boolean): String =
+        "${mb(done)} of ${mb(total)} - " + if (reconnecting) "reconnecting" else speed(bytesPerSecond)
+
+    fun progress(c: Context, label: String, done: Long, total: Long, bytesPerSecond: Long, reconnecting: Boolean) {
         val n = builder(c, PROGRESS)
             .setContentTitle("Downloading $label")
-            .setContentText("${mb(done)} of ${mb(total)}")
+            .setContentText(progressText(done, total, bytesPerSecond, reconnecting))
+            .addAction(Notification.Action.Builder(null, "Pause", action(c, ActionReceiver.PAUSE)).build())
             .setProgress(1000, if (total > 0) (done * 1000 / total).toInt() else 0, total == 0L)
             .setOngoing(true)
             .setOnlyAlertOnce(true)

@@ -21,20 +21,20 @@ the store; `teleport serve` serves the store to the phone. They share nothing bu
 | `server.log` | The server's output when the CLI started it |
 
 - **A build appears all at once:** it is written to a hidden folder and renamed.
-- **The last 3 builds per package are kept.**
+- **The last 5 builds per package are kept,** and the phone can go back to any of them.
 - **Builds are ordered by their `created` time,** not by id.
 
 ## What the server answers
 
 | Request | Answer |
 | --- | --- |
-| `GET /latest` | The newest build of each package, without chunks. Also records that the phone asked, and what it said about itself (`?notifications=0&work_mode=1`), so the CLI can warn |
+| `GET /latest` | `builds`: the newest build of each package, without chunks. `all`: every build in the store. Also records that the phone asked, and what it said about itself (`?notifications=0&work_mode=1`), so the CLI can warn |
 | `GET /builds/<id>/manifest` | `build.json` |
 | `GET /builds/<id>/apk` | The APK. Honours one `Range: bytes=a-b` |
 | `POST /builds/<id>/status` | Takes `{state, bytes, total, error}` |
 | `GET /health` | The server's pid and store, so the CLI can tell it is the right one |
 
-States are `downloading`, `held_for_budget`, `downloaded`, `installed` and `failed`.
+States are `downloading`, `paused`, `held_for_budget`, `downloaded`, `installed` and `failed`.
 
 ## Gotchas
 
@@ -43,6 +43,8 @@ States are `downloading`, `held_for_budget`, `downloaded`, `installed` and `fail
 - **It listens on `127.0.0.1` and the Tailscale address,** if `tailscale ip -4` gives one when it
   starts. `TELEPORT_HOST`, or a `hosts` file in the store with one address per line, adds more: the
   home network's address is there so the phone can connect by local IP. Tailscale in user space delivers to `127.0.0.1`.
+- **`TELEPORT_SLOW=150`** makes the server send APKs at about 150 kB/s per connection, to test pause,
+  resume and retry.
 - **No authentication** ([0005](../decisions/0005-tailscale-and-polling.md)).
 - **`installed` and `failed` carry no byte count,** so the server keeps the count from the status
   before.
@@ -51,6 +53,6 @@ States are `downloading`, `held_for_budget`, `downloaded`, `installed` and `fail
 - **`aapt2` reads the package and versionCode.** It is found on `PATH`, then under `$ANDROID_HOME`,
   then `~/Android/Sdk`. `--package` and `--version-code` skip it.
 - **Chunk boundaries** are in `cut_points` ([0006](../decisions/0006-chunks-from-the-zip.md)). No
-  chunk is longer than 4 MB; the app refuses a manifest with one over 16 MB.
+  chunk is longer than 1 MB; the app refuses a manifest with one over 16 MB.
 
 `teleport` is on `PATH` through a link at `~/.local/bin/teleport`.

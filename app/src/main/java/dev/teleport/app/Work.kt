@@ -100,9 +100,30 @@ class PollReceiver : BroadcastReceiver() {
     }
 }
 
+/**
+ * Teleport updating itself is killed mid-install, so [InstallActivity] never hears that it worked.
+ * When the new version starts, any build of Teleport no newer than the one running is installed:
+ * record that, tell the server, and take down its "New build ready" notification.
+ */
+object Own {
+    fun settle(c: Context) {
+        val p = Prefs(c)
+        var settled = false
+        for (b in p.recent().reversed()) {      // oldest first, so the newest ends up as the installed one
+            if (b.getString("package") != c.packageName || b.getString("state") != "downloaded") continue
+            if (b.optInt("version_code") > BuildConfig.VERSION_CODE) continue
+            p.setInstalled(c.packageName, b.getString("id"))
+            Engine.reportAsync(c, b.getString("id"), "installed")
+            settled = true
+        }
+        if (settled) Notify.cancelReady(c, c.packageName)
+    }
+}
+
 /** After a reboot, or after Teleport updates itself, work mode carries on if it was on. */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, intent: Intent) {
+        Own.settle(c)
         if (!Prefs(c).workMode) return
         try {
             WorkService.set(c, true)
@@ -126,6 +147,7 @@ class ActionReceiver : BroadcastReceiver() {
                 Engine.check(c)
             }
             WORK_OFF -> WorkService.set(c, false)
+            PAUSE -> Engine.pause(c)
         }
     }
 
@@ -134,6 +156,7 @@ class ActionReceiver : BroadcastReceiver() {
         const val WAIT = "dev.teleport.app.WAIT"
         const val ALLOW_MORE = "dev.teleport.app.ALLOW_MORE"
         const val WORK_OFF = "dev.teleport.app.WORK_OFF"
+        const val PAUSE = "dev.teleport.app.PAUSE"
     }
 }
 

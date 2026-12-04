@@ -26,6 +26,7 @@ and finds `aapt2` under `~/Android/Sdk`.
 | Output | Exit | Meaning |
 | --- | --- | --- |
 | `downloaded: …` | 0 | It's on the phone, waiting for the Install tap |
+| `paused on the phone …` | 0 | The human paused the download. Say so, don't retry |
 | `held_for_budget: …` | 0 | The phone is on mobile data and over its daily budget. It asks the human, or waits for Wi-Fi |
 | `waiting: the phone hasn't finished after 5 min …` | 0 | Not there yet. The build stays queued; say so, don't retry |
 | `failed: …` | 1 | The phone couldn't download it. The reason is on the line |

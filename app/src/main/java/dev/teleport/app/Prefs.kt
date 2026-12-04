@@ -51,6 +51,28 @@ class Prefs(context: Context) {
         e.apply()
     }
 
+    /** The build whose download I paused. It stays paused until I resume it. */
+    var paused: String?
+        get() = p.getString("paused", null)
+        set(v) = p.edit().putString("paused", v).apply()
+
+    /** Older builds I tapped in the list: download them at the next check. */
+    val wanted: Set<String> get() = p.getStringSet("wanted", emptySet())!!.toSet()
+    fun want(id: String) = p.edit().putStringSet("wanted", wanted + id).apply()
+    fun unwant(id: String) = p.edit().putStringSet("wanted", wanted - id).apply()
+
+    /** Every build the dev machine had at the last check, as the server sent it. */
+    var catalog: String
+        get() = p.getString("catalog", "[]") ?: "[]"
+        set(v) = p.edit().putString("catalog", v).apply()
+
+    /** The build of [pkg] Teleport installed last. */
+    fun installedId(pkg: String) = p.getString("installed_$pkg", null)
+    fun setInstalled(pkg: String, id: String) {
+        p.edit().putString("installed_$pkg", id).apply()
+        setState(id, "installed")
+    }
+
     /** The build I've already been asked about going over budget for, so I'm asked once. */
     var heldAsked: String?
         get() = p.getString("held_asked", null)
@@ -71,7 +93,10 @@ class Prefs(context: Context) {
 
     val usedToday: Long get() { rollDay(); return p.getLong("budget_used", 0) }
     val allowanceToday: Long get() { rollDay(); return allowanceMb * MB + p.getLong("budget_extra", 0) }
-    fun addUsed(bytes: Long) { rollDay(); p.edit().putLong("budget_used", p.getLong("budget_used", 0) + bytes).apply() }
+    fun addUsed(bytes: Long) = synchronized(LOCK) {   // several connections count at once
+        rollDay()
+        p.edit().putLong("budget_used", p.getLong("budget_used", 0) + bytes).apply()
+    }
     fun allowMore() { rollDay(); p.edit().putLong("budget_extra", p.getLong("budget_extra", 0) + EXTRA_MB * MB).apply() }
 
     // --- recent builds, newest first, for the app's screen
@@ -93,7 +118,7 @@ class Prefs(context: Context) {
             put("time", System.currentTimeMillis())
         }
         val rest = recent().filter { it.getString("id") != id }
-        p.edit().putString("recent", JSONArray((listOf(entry) + rest).take(10)).toString()).apply()
+        p.edit().putString("recent", JSONArray((listOf(entry) + rest).take(40)).toString()).apply()
     }
 
     fun setState(id: String, state: String) {
@@ -103,5 +128,6 @@ class Prefs(context: Context) {
     companion object {
         const val MB = 1_000_000L
         const val EXTRA_MB = 700
+        private val LOCK = Any()
     }
 }

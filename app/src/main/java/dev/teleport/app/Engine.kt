@@ -1,10 +1,12 @@
 package dev.teleport.app
 
+import android.app.NotificationManager
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.PowerManager
 import android.util.Log
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
@@ -14,29 +16,51 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
+import kotlin.concurrent.thread
 
 /**
- * A check: ask the server for the newest builds and download any we haven't handled.
- * Every poll, every "check now" and every network change comes through here, on one thread, so two
- * checks never overlap. The flow is in docs/plans/v1.md.
+ * A check: ask the server for the newest builds and download any we haven't handled, then any older
+ * build I asked for. Every poll, every "check now" and every network change comes through here, on
+ * one thread, so two checks never overlap. The flow is in docs/plans/v1.md.
  */
 object Engine {
     private const val TAG = "Teleport"
     private val thread = Executors.newSingleThreadExecutor()
+    private val timer = Executors.newSingleThreadScheduledExecutor()
     private val queued = AtomicBoolean(false)
+    private val autoRetries = AtomicInteger(0)
 
-    /** Set by the screen while it is showing, to redraw when something changes. */
+    /** The download running now, for the screen and the notification. */
+    class Active(val id: String, val pkg: String, val label: String) {
+        @Volatile var total = 0L
+        @Volatile var done = 0L
+        @Volatile var speed = 0L            // bytes a second
+        @Volatile var reconnecting = false
+    }
+
+    @Volatile var active: Active? = null
+    @Volatile var pauseRequested = false
+
+    /** Set by the screen while it is showing: something changed, or only the progress moved. */
     @Volatile var onChange: (() -> Unit)? = null
+    @Volatile var onProgress: (() -> Unit)? = null
 
-    fun check(context: Context, retryFailed: Boolean = false) {
+    fun check(context: Context, byHand: Boolean = false) {
         val c = context.applicationContext
-        if (retryFailed) Prefs(c).clearFailed()
+        if (byHand) {
+            Prefs(c).clearFailed()
+            autoRetries.set(0)
+        }
         if (!queued.compareAndSet(false, true)) return
         thread.execute {
             val lock = c.getSystemService(PowerManager::class.java)
                 .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "teleport:check")
-            lock.acquire(30 * 60 * 1000L)
+            lock.acquire(60 * 60 * 1000L)
             try {
                 queued.set(false)
                 run(c)
@@ -44,11 +68,32 @@ object Engine {
                 Log.w(TAG, "check failed", e)
                 Prefs(c).note = "Check failed: ${e.message}"
             } finally {
+                active = null
                 if (lock.isHeld) lock.release()
                 onChange?.invoke()
             }
         }
     }
+
+    /** Pause the running download. It stays paused until [resume]. */
+    fun pause(c: Context) {
+        val a = active ?: return
+        Prefs(c).paused = a.id
+        pauseRequested = true
+    }
+
+    fun resume(c: Context) {
+        Prefs(c).paused = null
+        check(c, byHand = true)
+    }
+
+    /** A download the network cut short tries again by itself, a few times, without waiting for a poll. */
+    fun retryLater(c: Context) {
+        if (autoRetries.incrementAndGet() > 20) return
+        timer.schedule({ check(c) }, 20, TimeUnit.SECONDS)
+    }
+
+    fun downloaded() = autoRetries.set(0)
 
     private fun run(c: Context) {
         val p = Prefs(c)
@@ -57,23 +102,35 @@ object Engine {
             p.note = "Enter the dev machine's Tailscale name or IP address to start."
             return
         }
-        val builds = try {
-            val canNotify = c.getSystemService(android.app.NotificationManager::class.java).areNotificationsEnabled()
+        val reply = try {
+            val canNotify = c.getSystemService(NotificationManager::class.java).areNotificationsEnabled()
             Http.json("$base/latest?notifications=${if (canNotify) 1 else 0}&work_mode=${if (p.workMode) 1 else 0}")
-                .getJSONArray("builds")
         } catch (e: Exception) {
             p.reachable = false
             p.note = "Can't reach ${p.server} (${e.message}). Check this phone is on the same network or Tailscale, and the dev machine is awake."
             return
         }
+        val builds = reply.getJSONArray("builds")
+        val all = reply.optJSONArray("all") ?: builds
+        p.catalog = all.toString()
         p.reachable = true
         p.note = "Checked at ${java.time.LocalTime.now().withNano(0)}. Nothing new."
-        for (i in 0 until builds.length()) {
-            val b = builds.getJSONObject(i)
+        for (b in builds.objects()) {
             val id = b.getString("id")
             val pkg = b.getString("package")
-            if (p.handled(pkg) == id || p.failed(pkg) == id) continue
-            Download(c, base, b).run()
+            if (p.handled(pkg) == id || p.failed(pkg) == id || p.paused == id) continue
+            Download(c, base, b, wanted = false).run()
+            onChange?.invoke()
+        }
+        // Older builds I tapped in the list.
+        for (id in p.wanted) {
+            val b = all.objects().firstOrNull { it.getString("id") == id }
+            if (b == null || Store(c).apk(b.getString("package"), id).exists()) {
+                p.unwant(id)
+                continue
+            }
+            if (p.paused == id) continue
+            Download(c, base, b, wanted = true).run()
             onChange?.invoke()
         }
     }
@@ -97,7 +154,16 @@ object Engine {
 /** Something downloaded or copied didn't match its hash. */
 private class Mismatch(what: String) : Exception(what)
 
-private class Download(val c: Context, val base: String, val build: JSONObject) {
+/** I paused it. */
+private class Paused : Exception()
+
+/** The next request would go over the mobile-data budget. */
+private class OverBudget : Exception()
+
+/** Another connection failed for good: stop quietly. */
+private class Stopped : Exception()
+
+private class Download(val c: Context, val base: String, val build: JSONObject, val wanted: Boolean) {
     private enum class Result { DONE, HELD }
     private class Chunk(val sha: String, val offset: Long, val length: Int)
 
@@ -107,9 +173,11 @@ private class Download(val c: Context, val base: String, val build: JSONObject) 
     private val pkg = build.getString("package")
     private val size = build.getLong("size")
     private val label = build.optString("label").ifEmpty { pkg }
-    private var fetched = 0L
+    private val fetched = AtomicLong(0)
+    private val state = Engine.Active(id, pkg, label)
 
     fun run() {
+        Engine.pauseRequested = false
         try {
             val manifest = Http.json("$base/builds/$id/manifest")
             val result = try {
@@ -122,28 +190,37 @@ private class Download(val c: Context, val base: String, val build: JSONObject) 
             }
             if (result == Result.HELD) return
             store.keep(pkg, id, manifest)
-            p.setHandled(pkg, id)
+            if (wanted) p.unwant(id) else p.setHandled(pkg, id)
             p.record(build, "downloaded")
             p.note = "Downloaded $label at ${java.time.LocalTime.now().withNano(0)}."
-            Engine.report(base, id, "downloaded", fetched)
+            Engine.report(base, id, "downloaded", fetched.get())
+            Engine.downloaded()
             Notify.cancelProgress(c)
             if (p.heldAsked == id) Notify.cancelHeld(c)   // it was waiting for Wi-Fi, and Wi-Fi came
             Notify.ready(c, build)
+        } catch (e: Paused) {
+            Notify.cancelProgress(c)
+            p.record(build, "paused")
+            p.note = "$label is paused."
+            Engine.report(base, id, "paused", fetched.get(), state.total)
         } catch (e: Mismatch) {
             fail("The download didn't match its checksum, twice. Push the build again.")
         } catch (e: IOException) {
             // The network went, or the disk filled. What was fetched is kept in the part file.
             Notify.cancelProgress(c)
-            p.note = "Downloading $label stopped (${e.message}). It carries on at the next check."
+            p.note = "Downloading $label stopped (${e.message}). It tries again by itself."
+            Engine.retryLater(c)
+        } finally {
+            Engine.active = null
         }
     }
 
     private fun fail(why: String) {
         store.part(pkg, id).delete()
-        p.setFailed(pkg, id)
+        if (wanted) p.unwant(id) else p.setFailed(pkg, id)
         p.record(build, "failed")
         p.note = "$label: $why"
-        Engine.report(base, id, "failed", fetched, error = why)
+        Engine.report(base, id, "failed", fetched.get(), error = why)
         Notify.cancelProgress(c)
         Notify.failed(c, pkg, label, why)
     }
@@ -162,14 +239,15 @@ private class Download(val c: Context, val base: String, val build: JSONObject) 
 
         val part = store.part(pkg, id)
         val resuming = useKept && part.length() == size
-        val buf = ByteArray(chunks.maxOfOrNull { it.length } ?: 0)
+        val longest = chunks.maxOfOrNull { it.length } ?: 0
+        val buf = ByteArray(longest)
         val kept = if (useKept) store.index() else emptyMap()
         val sources = HashMap<File, RandomAccessFile>()
         try {
             RandomAccessFile(part, "rw").use { out ->
                 out.setLength(size)
-                // Fill in everything we can without the network: what an interrupted download left
-                // in the part file, then chunks from the builds we kept.
+                // Fill in everything we can without the network: what an interrupted or paused
+                // download left in the part file, then chunks from the builds we kept.
                 val need = ArrayList<Chunk>()
                 for (ch in chunks) {
                     if (resuming && read(out, ch.offset, buf, ch.length) && sha256(buf, ch.length) == ch.sha) continue
@@ -188,49 +266,16 @@ private class Download(val c: Context, val base: String, val build: JSONObject) 
                 val missing = need.sumOf { it.length.toLong() }
                 if (Net.metered(c) && p.usedToday + missing > p.allowanceToday) return hold(missing)
 
+                state.total = missing
+                Engine.active = state
                 Engine.report(base, id, "downloading", 0, missing)
                 p.record(build, "downloading")
-                Notify.progress(c, label, 0, missing)
-                var lastShown = 0L
-                var lastReported = System.currentTimeMillis()
-                var i = 0
-                while (i < need.size) {
-                    // Neighbouring chunks go in one request, up to RANGE bytes.
-                    var j = i
-                    var end = need[i].offset + need[i].length
-                    while (j + 1 < need.size && need[j + 1].offset == end && end - need[i].offset < RANGE) {
-                        j++
-                        end += need[j].length
-                    }
-                    // The network can change mid-download: count bytes as metered or not per request.
-                    val metered = Net.metered(c)
-                    if (metered && p.usedToday + (end - need[i].offset) > p.allowanceToday) {
-                        return hold(missing - fetched)
-                    }
-                    Http.range("$base/builds/$id/apk", need[i].offset, end - 1).use { stream ->
-                        for (k in i..j) {
-                            val ch = need[k]
-                            // Progress is shown as bytes arrive, not per chunk: on a slow link one
-                            // 4 MB chunk can take minutes.
-                            readFully(stream, buf, ch.length) { n ->
-                                fetched += n
-                                if (metered) p.addUsed(n.toLong())
-                                val now = System.currentTimeMillis()
-                                if (now - lastShown > 700) {
-                                    Notify.progress(c, label, fetched, missing)
-                                    lastShown = now
-                                }
-                                if (now - lastReported > 3000) {
-                                    Engine.report(base, id, "downloading", fetched, missing)
-                                    lastReported = now
-                                }
-                            }
-                            if (sha256(buf, ch.length) != ch.sha) throw Mismatch("a downloaded chunk doesn't match")
-                            out.seek(ch.offset)
-                            out.write(buf, 0, ch.length)
-                        }
-                    }
-                    i = j + 1
+                Notify.progress(c, label, 0, missing, 0, false)
+                Engine.onChange?.invoke()
+                try {
+                    fetch(need, out, longest)
+                } catch (e: OverBudget) {
+                    return hold(missing - fetched.get())
                 }
             }
         } finally {
@@ -240,9 +285,125 @@ private class Download(val c: Context, val base: String, val build: JSONObject) 
         return Result.DONE
     }
 
+    /**
+     * Fetch [need] over several connections at once. On a bad network one connection crawls or
+     * stalls; several keep the download moving, and each retries by itself from the chunk it was on.
+     */
+    private fun fetch(need: List<Chunk>, out: RandomAccessFile, longest: Int) {
+        // Neighbouring chunks go in one request, up to RANGE bytes.
+        val ranges = ArrayList<List<Chunk>>()
+        var i = 0
+        while (i < need.size) {
+            var j = i
+            var end = need[i].offset + need[i].length
+            while (j + 1 < need.size && need[j + 1].offset == end && end - need[i].offset < RANGE) {
+                j++
+                end += need[j].length
+            }
+            ranges += need.subList(i, j + 1)
+            i = j + 1
+        }
+        val next = AtomicInteger(0)
+        val failure = AtomicReference<Exception?>(null)
+        val workers = (1..minOf(CONNECTIONS, ranges.size)).map {
+            thread(name = "teleport-download-$it") {
+                val buf = ByteArray(longest)
+                try {
+                    while (failure.get() == null) {
+                        val range = ranges.getOrNull(next.getAndIncrement()) ?: break
+                        fetchRange(range, out, buf, failure)
+                    }
+                } catch (e: Stopped) {
+                    // another connection already recorded why
+                } catch (e: Exception) {
+                    failure.compareAndSet(null, e)
+                }
+            }
+        }
+        workers.forEach { it.join() }
+        tick(force = true)
+        failure.get()?.let { throw it }
+    }
+
+    private fun fetchRange(range: List<Chunk>, out: RandomAccessFile, buf: ByteArray, failure: AtomicReference<Exception?>) {
+        var k = 0
+        var tries = 0
+        while (k < range.size) {
+            stopIfAsked(failure)
+            // The network can change mid-download: count bytes as metered or not per request.
+            val metered = Net.metered(c)
+            val left = range.subList(k, range.size).sumOf { it.length.toLong() }
+            if (metered && p.usedToday + left > p.allowanceToday) throw OverBudget()
+            var partial = 0
+            try {
+                val last = range.last()
+                Http.range("$base/builds/$id/apk", range[k].offset, last.offset + last.length - 1).use { stream ->
+                    state.reconnecting = false
+                    while (k < range.size) {
+                        val ch = range[k]
+                        partial = 0
+                        readFully(stream, buf, ch.length) { n ->
+                            stopIfAsked(failure)
+                            partial += n
+                            fetched.addAndGet(n.toLong())
+                            if (metered) p.addUsed(n.toLong())
+                            tick()
+                        }
+                        if (sha256(buf, ch.length) != ch.sha) throw Mismatch("a downloaded chunk doesn't match")
+                        synchronized(out) {
+                            out.seek(ch.offset)
+                            out.write(buf, 0, ch.length)
+                        }
+                        partial = 0
+                        k++
+                        tries = 0
+                    }
+                }
+            } catch (e: IOException) {
+                fetched.addAndGet(-partial.toLong())   // that part-chunk is fetched again
+                if (++tries > RETRIES) throw e
+                state.reconnecting = true
+                tick(force = true)
+                Thread.sleep(minOf(1000L * tries * tries, 15_000L))
+            }
+        }
+    }
+
+    private fun stopIfAsked(failure: AtomicReference<Exception?>) {
+        if (Engine.pauseRequested) throw Paused()
+        if (failure.get() != null) throw Stopped()
+    }
+
+    private var lastShown = 0L
+    private var lastReported = 0L
+    private var speedFrom = System.currentTimeMillis()
+    private var speedBytes = 0L
+
+    /** Called as bytes arrive, from any connection: refresh the speed, the screen and the server. */
+    @Synchronized
+    private fun tick(force: Boolean = false) {
+        val now = System.currentTimeMillis()
+        if (!force && now - lastShown < 700) return
+        val done = fetched.get()
+        if (now - speedFrom >= 2000) {
+            state.speed = (done - speedBytes).coerceAtLeast(0) * 1000 / (now - speedFrom)
+            speedFrom = now
+            speedBytes = done
+        }
+        state.done = done
+        lastShown = now
+        Notify.progress(c, label, done, state.total, state.speed, state.reconnecting)
+        Engine.onProgress?.invoke()
+        if (now - lastReported > 3000) {
+            lastReported = now
+            val total = state.total
+            thread { Engine.report(base, id, "downloading", done, total) }
+        }
+    }
+
     private fun hold(missing: Long): Result {
         Notify.cancelProgress(c)
-        Engine.report(base, id, "held_for_budget", fetched, missing)
+        Engine.report(base, id, "held_for_budget", fetched.get(), missing)
         p.record(build, "held")
         p.note = "$label is waiting: ${missing / Prefs.MB} MB would go over today's mobile-data budget."
         if (p.heldAsked != id) {
@@ -271,7 +432,9 @@ private class Download(val c: Context, val base: String, val build: JSONObject) 
 
     companion object {
         const val MAX_CHUNK = 16 * 1024 * 1024
-        const val RANGE = 8L * 1024 * 1024
+        const val RANGE = 2L * 1024 * 1024   // per request: small, so connections share the work
+        const val CONNECTIONS = 4
+        const val RETRIES = 6                // per connection, in a row, before the download stops
     }
 }
 
@@ -293,11 +456,13 @@ fun sha256(file: File): String {
 
 private fun ByteArray.hex() = joinToString("") { "%02x".format(it) }
 
+fun JSONArray.objects(): List<JSONObject> = (0 until length()).map { getJSONObject(it) }
+
 object Http {
     private fun open(url: String): HttpURLConnection =
         (URL(url).openConnection() as HttpURLConnection).apply {
             connectTimeout = 10_000
-            readTimeout = 30_000
+            readTimeout = 20_000
         }
 
     fun json(url: String): JSONObject {

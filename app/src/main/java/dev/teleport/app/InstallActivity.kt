@@ -103,7 +103,7 @@ class InstallActivity : Activity() {
             }
             PackageInstaller.STATUS_SUCCESS -> {
                 if (uninstalling) return install()
-                Prefs(this).setState(id, "installed")
+                Prefs(this).setInstalled(pkg, id)
                 Engine.reportAsync(this, id, "installed")
                 Notify.installed(this, pkg, label)
                 Engine.onChange?.invoke()

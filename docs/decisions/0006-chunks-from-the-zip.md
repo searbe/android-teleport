@@ -16,7 +16,8 @@ And the server is now on the dev machine, next to the APK ([0005](0005-tailscale
 
 - **Chunk boundaries come from the zip.** An APK is a zip, and an unchanged entry is byte-identical
   wherever it lands in the file. The CLI reads the entry table and cuts:
-  - **A large entry's data** (64 KB or more) is its own run of chunks, cut every 4 MB. Its header
+  - **A large entry's data** (64 KB or more) is its own run of chunks, cut every 4 MB (1 MB since pause and resume, so a paused download loses
+    little). Its header
     stays outside, because the alignment padding in the header changes when the entry moves.
   - **Small entries** are grouped into runs. A run ends where the entry name's checksum says so, or
     at 1 MB, so adding a file moves only the boundaries next to it.
@@ -28,7 +29,7 @@ And the server is now on the dev machine, next to the APK ([0005](0005-tailscale
   manifest and fetches the missing ones as HTTP byte ranges of the APK, joining neighbours into one
   request.
 - **The phone still never chunks.** It keeps the last 2 APKs and manifests per app, as in 0004.
-- **The server keeps the last 3 builds per app.**
+- **The server keeps the last 3 builds per app** (5 since the phone can go back to older builds).
 
 ## Consequences
 

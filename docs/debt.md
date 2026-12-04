@@ -8,6 +8,8 @@ What we knowingly cut while prototyping, and why it's fine for now. Pay it down 
 
 - **The app has no automated tests.** It was checked by hand on the emulator
   ([verification](guides/verification.md#the-emulator)). The CLI and server have `tests/test_cli.py`.
+- **The tile wasn't checked after a self-update.** `cmd statusbar click-tile` stopped reaching it on
+  the emulator once Teleport had updated itself; the switch in the app still worked.
 - **A download in progress isn't cancelled when a newer build arrives.** It finishes, then the newer
   one starts. The spec says the older one is cancelled.
 - **Polling with the screen off is unmeasured.** The alarm wakes the phone, but Android may delay it
