@@ -38,6 +38,8 @@ Platform APIs only: no AndroidX, no HTTP library. `minSdk 34`.
   `setRequireUserAction`. On the emulator (Android 17, API 37) the first install showed the dialog
   and the update did not.
 - **Android draws apps edge to edge,** so the screen's root sets `fitsSystemWindows`.
+- **Progress is counted as bytes arrive,** not per chunk: over Tailscale on mobile data the first
+  real download ran at about 300 kbit/s, and one chunk can be 4 MB.
 - **Metered is judged from the real networks, not the active one.** Tailscale is a VPN and a VPN can
   report itself metered whatever is underneath.
 - **A new build needing no download is never held:** zero bytes can't go over the budget.

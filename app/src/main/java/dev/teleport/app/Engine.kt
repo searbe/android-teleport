@@ -208,21 +208,24 @@ private class Download(val c: Context, val base: String, val build: JSONObject) 
                     Http.range("$base/builds/$id/apk", need[i].offset, end - 1).use { stream ->
                         for (k in i..j) {
                             val ch = need[k]
-                            readFully(stream, buf, ch.length)
+                            // Progress is shown as bytes arrive, not per chunk: on a slow link one
+                            // 4 MB chunk can take minutes.
+                            readFully(stream, buf, ch.length) { n ->
+                                fetched += n
+                                if (metered) p.addUsed(n.toLong())
+                                val now = System.currentTimeMillis()
+                                if (now - lastShown > 700) {
+                                    Notify.progress(c, label, fetched, missing)
+                                    lastShown = now
+                                }
+                                if (now - lastReported > 3000) {
+                                    Engine.report(base, id, "downloading", fetched, missing)
+                                    lastReported = now
+                                }
+                            }
                             if (sha256(buf, ch.length) != ch.sha) throw Mismatch("a downloaded chunk doesn't match")
                             out.seek(ch.offset)
                             out.write(buf, 0, ch.length)
-                            fetched += ch.length
-                            if (metered) p.addUsed(ch.length.toLong())
-                            val now = System.currentTimeMillis()
-                            if (now - lastShown > 700) {
-                                Notify.progress(c, label, fetched, missing)
-                                lastShown = now
-                            }
-                            if (now - lastReported > 3000) {
-                                Engine.report(base, id, "downloading", fetched, missing)
-                                lastReported = now
-                            }
                         }
                     }
                     i = j + 1
@@ -254,12 +257,13 @@ private class Download(val c: Context, val base: String, val build: JSONObject) 
         return true
     }
 
-    private fun readFully(s: InputStream, buf: ByteArray, length: Int) {
+    private fun readFully(s: InputStream, buf: ByteArray, length: Int, arrived: (Int) -> Unit) {
         var got = 0
         while (got < length) {
             val n = s.read(buf, got, length - got)
             if (n < 0) throw IOException("the connection closed early")
             got += n
+            arrived(n)
         }
     }
 

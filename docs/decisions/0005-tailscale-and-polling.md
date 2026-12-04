@@ -33,7 +33,9 @@ needed".
 - A build pushed while work mode is off waits until the phone next asks. The CLI says when the phone
   last checked in.
 - Tailscale is a hosted service the human chose. It replaces "one fixed-price VPS".
-- The dev machine must be awake and Tailscale on at both ends.
+- The dev machine must be awake. Tailscale must be on the phone and either on the dev machine or
+  routing to its network: the human's phone reaches the home network through Tailscale, and connects
+  to the machine's local address (4 Dec 2026).
 - Polling needs the phone to wake every minute. Work mode is a foreground service with an exact
   alarm; how it behaves with the screen off for hours is unmeasured.
 - Any device in the tailnet can fetch builds and post status.
