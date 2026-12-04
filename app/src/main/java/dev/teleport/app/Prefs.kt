@@ -1,0 +1,102 @@
+package dev.teleport.app
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+import java.time.LocalDate
+
+/** Everything the app remembers, apart from the APKs themselves (see [Store]). */
+class Prefs(context: Context) {
+    private val p = context.getSharedPreferences("teleport", Context.MODE_PRIVATE)
+
+    /** What I typed for the dev machine: a Tailscale name or address, with an optional port. */
+    var server: String
+        get() = p.getString("server", "") ?: ""
+        set(v) = p.edit().putString("server", v.trim()).apply()
+
+    val baseUrl: String?
+        get() {
+            val s = server.removePrefix("http://").trimEnd('/')
+            if (s.isEmpty()) return null
+            return "http://" + if (s.substringAfterLast(']').contains(':')) s else "$s:8765"
+        }
+
+    var workMode: Boolean
+        get() = p.getBoolean("work_mode", false)
+        set(v) = p.edit().putBoolean("work_mode", v).apply()
+
+    /** One line for the app's screen: what the last check found. */
+    var note: String
+        get() = p.getString("note", "") ?: ""
+        set(v) = p.edit().putString("note", v).apply()
+
+    var reachable: Boolean
+        get() = p.getBoolean("reachable", false)
+        set(v) = p.edit().putBoolean("reachable", v).apply()
+
+    /** The newest build of [pkg] that is downloaded and has been offered for install. */
+    fun handled(pkg: String) = p.getString("handled_$pkg", null)
+    fun setHandled(pkg: String, id: String) = p.edit().putString("handled_$pkg", id).apply()
+
+    /** A build that failed for good. It isn't tried again until I tap "check now". */
+    fun failed(pkg: String) = p.getString("failed_$pkg", null)
+    fun setFailed(pkg: String, id: String) = p.edit().putString("failed_$pkg", id).apply()
+    fun clearFailed() {
+        val e = p.edit()
+        p.all.keys.filter { it.startsWith("failed_") }.forEach { e.remove(it) }
+        e.apply()
+    }
+
+    /** The build I've already been asked about going over budget for, so I'm asked once. */
+    var heldAsked: String?
+        get() = p.getString("held_asked", null)
+        set(v) = p.edit().putString("held_asked", v).apply()
+
+    // --- the cellular budget (docs/specs/cellular-budget.md)
+
+    var allowanceMb: Int
+        get() = p.getInt("allowance_mb", 700)
+        set(v) = p.edit().putInt("allowance_mb", v.coerceAtLeast(0)).apply()
+
+    private fun rollDay() {
+        val today = LocalDate.now().toString()
+        if (p.getString("budget_day", null) != today) {
+            p.edit().putString("budget_day", today).putLong("budget_used", 0).putLong("budget_extra", 0).apply()
+        }
+    }
+
+    val usedToday: Long get() { rollDay(); return p.getLong("budget_used", 0) }
+    val allowanceToday: Long get() { rollDay(); return allowanceMb * MB + p.getLong("budget_extra", 0) }
+    fun addUsed(bytes: Long) { rollDay(); p.edit().putLong("budget_used", p.getLong("budget_used", 0) + bytes).apply() }
+    fun allowMore() { rollDay(); p.edit().putLong("budget_extra", p.getLong("budget_extra", 0) + EXTRA_MB * MB).apply() }
+
+    // --- recent builds, newest first, for the app's screen
+
+    fun recent(): List<JSONObject> {
+        val a = JSONArray(p.getString("recent", "[]"))
+        return (0 until a.length()).map { a.getJSONObject(it) }
+    }
+
+    fun record(build: JSONObject, state: String) {
+        val id = build.getString("id")
+        val entry = JSONObject().apply {
+            put("id", id)
+            put("package", build.getString("package"))
+            put("label", build.optString("label"))
+            put("message", build.optString("message"))
+            put("state", state)
+            put("time", System.currentTimeMillis())
+        }
+        val rest = recent().filter { it.getString("id") != id }
+        p.edit().putString("recent", JSONArray((listOf(entry) + rest).take(10)).toString()).apply()
+    }
+
+    fun setState(id: String, state: String) {
+        recent().firstOrNull { it.getString("id") == id }?.let { record(it, state) }
+    }
+
+    companion object {
+        const val MB = 1_000_000L
+        const val EXTRA_MB = 700
+    }
+}
