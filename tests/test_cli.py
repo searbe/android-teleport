@@ -199,6 +199,7 @@ def main():
                 assert e.code == 404
 
         # Only this machine can push: nothing sent over the network adds, replaces or removes a build.
+        newest = [b for b in json.loads(agent.get("/latest"))["builds"] if b["package"] == "com.example"][0]
         before = sorted(p.name for p in (agent_home / "builds").iterdir())
         for method, path in (("POST", "/builds"), ("PUT", "/builds/x/apk"), ("POST", "/builds/new/manifest"),
                              ("PUT", f"/builds/{newest['id']}/apk"), ("DELETE", f"/builds/{newest['id']}")):
