@@ -35,6 +35,7 @@ object Notify {
     private fun builder(c: Context, channel: String): Notification.Builder {
         manager(c)
         return Notification.Builder(c, channel).setSmallIcon(R.drawable.ic_teleport)
+            .setColor(c.getColor(R.color.icon_background))   // without a colour the icon is white on white
     }
 
     private fun openApp(c: Context): PendingIntent = PendingIntent.getActivity(
@@ -139,5 +140,6 @@ object Notify {
 
     fun cancelHeld(c: Context) = manager(c).cancel(BUDGET_ID)
 
-    fun mb(bytes: Long): String = if (bytes < 10 * Prefs.MB) "%.1f MB".format(bytes / 1e6) else "${bytes / Prefs.MB} MB"
+    fun mb(bytes: Long): String =
+        if (bytes in 1 until 10 * Prefs.MB) "%.1f MB".format(bytes / 1e6) else "${bytes / Prefs.MB} MB"
 }

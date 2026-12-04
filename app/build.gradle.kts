@@ -7,10 +7,11 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "dev.teleport.app"
+        // -Pteleport.appId and -Pteleport.versionCode build a stand-in app to push in tests.
+        applicationId = (findProperty("teleport.appId") as String?) ?: "dev.teleport.app"
         minSdk = 34
         targetSdk = 37
-        versionCode = 1
+        versionCode = (findProperty("teleport.versionCode") as String?)?.toInt() ?: 1
         versionName = "0.1"
     }
 

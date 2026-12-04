@@ -16,7 +16,7 @@
     <!-- Plain HTTP: the server is reached over Tailscale, which encrypts (docs/decisions/0005). -->
     <application
         android:label="Teleport"
-        android:icon="@drawable/ic_teleport"
+        android:icon="@mipmap/ic_launcher"
         android:usesCleartextTraffic="true"
         android:theme="@android:style/Theme.DeviceDefault.DayNight">
 

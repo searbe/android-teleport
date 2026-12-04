@@ -125,6 +125,7 @@ private class Download(val c: Context, val base: String, val build: JSONObject) 
             p.note = "Downloaded $label at ${java.time.LocalTime.now().withNano(0)}."
             Engine.report(base, id, "downloaded", fetched)
             Notify.cancelProgress(c)
+            if (p.heldAsked == id) Notify.cancelHeld(c)   // it was waiting for Wi-Fi, and Wi-Fi came
             Notify.ready(c, build)
         } catch (e: Mismatch) {
             fail("The download didn't match its checksum, twice. Push the build again.")

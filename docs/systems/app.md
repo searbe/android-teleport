@@ -1,0 +1,59 @@
+---
+kind: current
+sources: [app/src/main]
+---
+
+# Android app
+
+Platform APIs only: no AndroidX, no HTTP library. `minSdk 34`.
+
+| File | Owns |
+| --- | --- |
+| `MainActivity.kt` | The one screen: server name, work mode switch, "check now", setup checklist, budget, recent builds |
+| `Work.kt` | Work mode: `WorkService` (foreground, `specialUse`), the poll alarm, the tile, boot and notification-button receivers |
+| `Engine.kt` | A check: ask `/latest`, plan, download, verify, notify. Also `Http` and `Net.metered` |
+| `Store.kt` | The APKs and manifests kept on the phone, and the index of chunks in them |
+| `InstallActivity.kt` | The Install tap: the PackageInstaller session, uninstall-then-install |
+| `Notify.kt` | Every notification and its channel |
+| `Prefs.kt` | Settings, the budget counters, which builds are handled, recent builds |
+
+## Rules
+
+- **One check at a time.** Polls, "check now", the app opening and a network change all call
+  `Engine.check`, which runs on one thread and drops a request while one is queued.
+- **Work mode is switched in one place,** `WorkService.set`. The switch, the tile, the "Turn off"
+  button and boot all call it.
+- **Nothing installs without the Install tap.** Only `InstallActivity` creates a session, and only
+  the notification's Install button or a row in recent builds opens it.
+- **A build is handled once it is downloaded and offered.** A build that failed verification twice
+  is marked failed and not retried until "check now".
+- **A dropped connection isn't a failure.** The part file stays; the next check verifies what is in
+  it and fetches the rest.
+
+## Gotchas
+
+- **Install runs in an Activity** because Android may answer a session with "ask the user", and only
+  something in the foreground may open that dialog.
+- **The no-dialog update needs `UPDATE_PACKAGES_WITHOUT_USER_ACTION`** in the manifest as well as
+  `setRequireUserAction`. On the emulator (Android 17, API 37) the first install showed the dialog
+  and the update did not.
+- **Android draws apps edge to edge,** so the screen's root sets `fitsSystemWindows`.
+- **Metered is judged from the real networks, not the active one.** Tailscale is a VPN and a VPN can
+  report itself metered whatever is underneath.
+- **A new build needing no download is never held:** zero bytes can't go over the budget.
+- **Teleport updating itself kills the process.** `BootReceiver` also handles `MY_PACKAGE_REPLACED`
+  and turns work mode back on.
+- **The tile can start the service from the background** on the emulator. If Android refuses, the
+  tile opens the app with the request instead.
+- **Plain HTTP** needs `usesCleartextTraffic` ([0005](../decisions/0005-tailscale-and-polling.md)).
+- **`-Pteleport.appId=… -Pteleport.versionCode=…`** builds the same app under another package, for
+  something to push in tests.
+
+## Notifications
+
+| Channel | Importance | For |
+| --- | --- | --- |
+| Work mode | min | The permanent foreground-service notification |
+| Builds | high | "New build ready", "Installed", failures |
+| Data budget | high | Over-budget prompts |
+| Downloads | low | Progress |

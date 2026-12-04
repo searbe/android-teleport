@@ -10,6 +10,6 @@ code it describes in `sources`, and is updated in the same commit as that code.
 
 | System | Covers |
 | --- | --- |
-| [Toolchain](toolchain.md) | The JDK, Android SDK and adb in user space; the app's Gradle build; signing |
-
-Parts that are planned but not built are in [plans](../plans/README.md).
+| [CLI and server](cli.md) | `cli/teleport`: the store, what the server answers, starting itself |
+| [Android app](app.md) | Work mode, checks, downloads, installing, notifications |
+| [Toolchain](toolchain.md) | The JDK, Android SDK and adb in user space; the app's Gradle build; signing; the emulator |

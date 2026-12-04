@@ -268,6 +268,8 @@ class Handler(BaseHTTPRequestHandler):
                       "time": time.time()}
         except (ValueError, KeyError, TypeError):
             return self.send_json({"error": "status needs a JSON body with a state"}, 400)
+        if not status["bytes"]:      # "installed" and "failed" don't repeat how much was fetched
+            status["bytes"] = (read_json(d / "status.json") or {}).get("bytes", 0)
         write_json(d / "status.json", status)
         self.send_json({"ok": True})
 

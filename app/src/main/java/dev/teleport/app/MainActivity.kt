@@ -89,7 +89,11 @@ class MainActivity : Activity() {
         builds = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         column.addView(builds)
 
-        setContentView(ScrollView(this).apply { addView(column) })
+        // Android draws apps edge to edge: keep the content clear of the bars.
+        setContentView(ScrollView(this).apply {
+            fitsSystemWindows = true
+            addView(column)
+        })
         handle(intent)
     }
 
