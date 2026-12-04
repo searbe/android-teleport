@@ -37,7 +37,8 @@ And the server is now on the dev machine, next to the APK ([0005](0005-tailscale
   moves.
 - A compressed entry that changes at all is re-sent whole. That is true of any chunking: compressed
   data changes throughout.
-- The saving is still unmeasured on real builds.
+- Measured on real builds on 4 Dec 2026: 11-23% of a 352 MB Unity APK per build, 38-53% of a 121 MB
+  app whose dex files change every build ([v1](../plans/v1.md), P-07).
 
 ## Alternatives considered
 

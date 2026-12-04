@@ -11,8 +11,13 @@ Tailscale, a server on the dev machine, and polling in work mode: now in the
 
 ## Rust (4 Dec 2026)
 
-- **Rust for the CLI and server.** "Maybe use rust instead of python".
+- **Rust for the CLI and server, later.** "Maybe use rust instead of python", for a "single binary and
+  better chunking, but let's do it later then and just prove this works".
   ⚠ conflicts with: the CLI is Python, standard library only ([cli](../systems/cli.md)).
+  - What better chunking has to beat, measured on real builds: Wobble re-sends the files that
+    changed and nothing else (`libil2cpp.so`, 32 MB compressed, and `global-metadata.dat`, 5 MB).
+    Doing better means finding what is unchanged inside a compressed file. ember's five `classes*.dex`
+    are stored uncompressed and change every build (58 MB); a rolling hash inside them may help.
 
 ## Later, from the first design
 
