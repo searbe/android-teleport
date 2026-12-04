@@ -21,6 +21,8 @@ basic shared secret at first-time setup".
 - **Open until paired.** The first request with the right code writes `paired`. From then on a
   request without the code gets 401: the list, a manifest, an APK, a status. Until then the server
   answers anyone, and every `teleport` command warns that it does.
+- **A wrong code is refused at once,** paired or not, so a typo shows. The app's setup list says
+  whether the dev machine is locked to its code.
 - **`teleport code --new`** makes a new code and unpairs.
 - **`/health` is answered only to this machine,** with no code: it is the CLI's own check.
 

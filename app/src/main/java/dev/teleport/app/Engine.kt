@@ -108,6 +108,7 @@ object Engine {
             Http.json("$base/latest?notifications=${if (canNotify) 1 else 0}&work_mode=${if (p.workMode) 1 else 0}")
         } catch (e: NeedsCode) {
             p.reachable = false
+            p.paired = false
             p.note = "The dev machine wants its pairing code. Run `teleport code` there and enter it above."
             return
         } catch (e: Exception) {
@@ -118,6 +119,7 @@ object Engine {
         val builds = reply.getJSONArray("builds")
         val all = reply.optJSONArray("all") ?: builds
         p.catalog = all.toString()
+        p.paired = reply.optBoolean("paired", false)
         p.reachable = true
         p.note = "Checked at ${java.time.LocalTime.now().withNano(0)}. Nothing new."
         for (b in builds.objects()) {

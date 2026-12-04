@@ -213,11 +213,12 @@ def main():
         code, out = agent.teleport("code")
         assert "not paired" in out, out
         shown = out.split("code ")[1].split(" ")[0]             # as printed: abcd-efgh
+        assert json.loads(agent.get("/latest"))["paired"] is False
         agent.code = "wrong-one"
-        agent.get("/latest")                                    # a wrong code doesn't pair, or lock
+        assert agent.refused(lambda: agent.get("/latest"))      # a typo is refused at once, and doesn't pair
         assert "not paired" in agent.teleport("status")[1]
         agent.code = shown.upper()                              # typed with capitals and the hyphen
-        agent.get("/latest")
+        assert json.loads(agent.get("/latest"))["paired"] is True
         code, out = agent.teleport("status")
         assert "paired: only a phone with the code" in out, out
         # From now on nothing is answered without it: not the list, a build, or a status.

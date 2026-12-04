@@ -263,8 +263,8 @@ class Handler(BaseHTTPRequestHandler):
         right = bool(given) and hmac.compare_digest(given, pairing_code())
         if right and not paired():
             (HOME / "paired").write_text(f"{time.time()} {self.client_address[0]}\n")
-        if right or not paired():
-            return True
+        if right or (not given and not paired()):
+            return True     # a wrong code is refused even before pairing, so a typo shows at once
         time.sleep(1)       # slow down guessing
         self.send_json({"error": "pairing code needed"}, 401)
         return False
@@ -283,7 +283,7 @@ class Handler(BaseHTTPRequestHandler):
                                              "notifications": said.get("notifications"),
                                              "work_mode": said.get("work_mode")})
             # "builds" is what to download; "all" is everything the phone could go back to.
-            return self.send_json({"builds": latest_builds(), "all": all_builds()})
+            return self.send_json({"builds": latest_builds(), "all": all_builds(), "paired": paired()})
         m = re.match(r"^/builds/([^/]+)/(manifest|apk)$", path)
         d = m and self.build_dir(m.group(1))
         if not d:

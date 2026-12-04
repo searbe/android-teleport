@@ -214,6 +214,8 @@ class MainActivity : Activity() {
     override fun onPause() {
         Engine.onChange = null
         Engine.onProgress = null
+        prefs.server = server.text.toString()   // typed and left: keep it, don't lose it
+        prefs.code = code.text.toString()
         saveAllowance()
         super.onPause()
     }
@@ -417,6 +419,8 @@ class MainActivity : Activity() {
             startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, mine))
         }
         item(prefs.reachable, "Dev machine reachable", null)
+        item(prefs.paired, if (prefs.paired) "Paired: only this phone is answered"
+            else "Not paired yet: enter the pairing code above, then Check now", null)
     }
 
     private fun notificationsOn() = getSystemService(NotificationManager::class.java).areNotificationsEnabled()

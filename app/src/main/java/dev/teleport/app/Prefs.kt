@@ -39,6 +39,11 @@ class Prefs(context: Context) {
         get() = p.getString("note", "") ?: ""
         set(v) = p.edit().putString("note", v).apply()
 
+    /** The dev machine said it is locked to our code. */
+    var paired: Boolean
+        get() = p.getBoolean("paired", false)
+        set(v) = p.edit().putBoolean("paired", v).apply()
+
     var reachable: Boolean
         get() = p.getBoolean("reachable", false)
         set(v) = p.edit().putBoolean("reachable", v).apply()
